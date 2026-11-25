@@ -20,6 +20,8 @@ import {
   updateMissingSyncState,
 } from "@/lib/listoSyncSafety";
 
+import { rejectUnauthorizedCron } from "@/lib/cronAuthorization.server";
+
 const LISTO_BASE = "https://api.listo360.com.br/api/backoffice";
 const ESTABLISHMENT_ID = 1;
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -278,6 +280,9 @@ type TerminalSyncNamespace = {
 };
 
 async function forwardListo360Sync(request: Request): Promise<Response> {
+  const rejected = rejectUnauthorizedCron(request, process.env.SYNC_CRON_SECRET);
+  if (rejected) return rejected;
+
   const namespace = (cloudflareEnv as unknown as { TERMINAL_SYNC_DO?: TerminalSyncNamespace })
     .TERMINAL_SYNC_DO;
 
@@ -294,19 +299,8 @@ async function forwardListo360Sync(request: Request): Promise<Response> {
 }
 
 export async function handleListo360Sync(request: Request) {
-  // A rota privilegiada só funciona com o segredo configurado dos dois lados.
-  const cronSecret = process.env.SYNC_CRON_SECRET;
-  if (!cronSecret) {
-    console.error("[sync-listo360] SYNC_CRON_SECRET ausente");
-    return Response.json({ ok: false, error: "Sincronização não configurada" }, { status: 503 });
-  }
-  {
-    const supplied = request.headers.get("x-cron-secret") ??
-      request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-    if (supplied !== cronSecret) {
-      return Response.json({ ok: false, error: "Não autorizado" }, { status: 401 });
-    }
-  }
+  const rejected = rejectUnauthorizedCron(request, process.env.SYNC_CRON_SECRET);
+  if (rejected) return rejected;
 
   const syncStartedAt = Date.now();
   let supabase: Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"] | null = null;
@@ -836,8 +830,8 @@ export async function handleListo360Sync(request: Request) {
     } catch (historyError) {
       // A TV continua sincronizando mesmo se o snapshot auxiliar estiver
       // temporariamente indisponível.
-      lastCompletedError = (historyError as Error).message;
-      console.error("[sync-listo360:last-completed]", historyError);
+      lastCompletedError = "Falha no histórico de conclusões";
+      console.error("[sync-listo360:last-completed]");
     }
 
     // Reconciliação restaurada a partir do fluxo de 31/10:
@@ -935,11 +929,6 @@ export async function handleListo360Sync(request: Request) {
         if (freed.error) throw freed.error;
       }
     }
-
-    const debugSample = dischargeRowsWithDebug
-      .filter((d) => d._debug)
-      .slice(0, 8)
-      .map((d) => ({ external_id: d.external_id, status: d.status, _debug: d._debug }));
 
     // Snapshot operacional da origem: permite distinguir "veio do Listo agora"
     // de "foi preservado do estado anterior". Backend-only, sem Realtime.
@@ -1040,12 +1029,11 @@ export async function handleListo360Sync(request: Request) {
       ativos_bloqueados_por_ciclo: blockedActiveCycleCount,
       ultimas_altas_atualizadas: lastCompletedUpdated,
       erro_ultima_alta: lastCompletedError,
-      debug_estabilidade_horario: debugSample,
       at: finishedIso,
     });
   } catch (err) {
-    const error = err as Error;
     const httpStatus = err instanceof ListoHttpError ? err.status : null;
+    const failure = httpStatus === null ? "Falha interna na sincronização" : `Falha na origem (HTTP ${httpStatus})`;
     const failures = (runtimeState?.consecutive_failures ?? 0) + 1;
     const backoffMs = computeSyncBackoffMs(failures, httpStatus);
 
@@ -1060,18 +1048,18 @@ export async function handleListo360Sync(request: Request) {
           last_finished_at: finishedIso,
           last_duration_ms: finishedAt - syncStartedAt,
           consecutive_failures: failures,
-          last_error: error.message.slice(0, 1000),
+          last_error: failure,
           updated_at: finishedIso,
         })
         .eq("key", "listo360")
         .eq("lock_until", ownedLockUntil!);
       if (release.error) {
-        console.error("[sync-listo360:release-lock]", release.error);
+        console.error("[sync-listo360:release-lock]");
       }
     }
 
     console.error("[sync-listo360]", {
-      error: error.message,
+      error: failure,
       httpStatus,
       consecutiveFailures: failures,
       backoffMs,
@@ -1080,7 +1068,7 @@ export async function handleListo360Sync(request: Request) {
     return Response.json(
       {
         ok: false,
-        error: error.message,
+        error: failure,
         backoff_s: Math.ceil(backoffMs / 1000),
       },
       { status: 500 },

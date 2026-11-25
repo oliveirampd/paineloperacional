@@ -437,10 +437,9 @@ export async function loadDailyBedEvents(): Promise<DailyResult> {
       await writeDailyEdgeCache(shiftStartMs, result);
       return result;
     })
-    .catch(async (error) => {
+    .catch(async () => {
       console.warn("[diaria:listo]", {
         step: "fresh-load-failed",
-        message: error instanceof Error ? error.message : String(error),
       });
 
       // Em oscilação ou lentidão do Listo, nunca segura a tela por quase 1 minuto:
@@ -461,7 +460,7 @@ export async function loadDailyBedEvents(): Promise<DailyResult> {
         return staleEdgeResult;
       }
 
-      throw error;
+      throw new Error("Não foi possível consultar as rotinas.");
     })
     .finally(() => {
       if (dailyInFlight?.promise === promise) dailyInFlight = null;

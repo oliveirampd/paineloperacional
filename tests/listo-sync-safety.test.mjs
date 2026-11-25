@@ -236,7 +236,10 @@ assert.match(syncNoticeSource, /Sync sem confirmação/);
 
 assert.doesNotMatch(syncSource, /STALE_LIMIT_MIN/);
 assert.match(syncSource, /completed_with_issues/);
-assert.match(syncSource, /if \(!cronSecret\)/);
+for (const entry of ["forwardListo360Sync", "handleListo360Sync"]) {
+  const handler = syncSource.split("function " + entry + "(request: Request)")[1];
+  assert.match(handler, /^(?:: Promise<Response>)?\s*\{\s*const rejected = rejectUnauthorizedCron\(request, process.env.SYNC_CRON_SECRET\);\s*if \(rejected\) return rejected;/);
+}
 assert.match(syncSource, /\.eq\("lock_until", ownedLockUntil/);
 assert.match(syncSource, /preservedAbsentCount/);
 assert.match(syncSource, /isNewerListoAnswer\(a, prev\)/);

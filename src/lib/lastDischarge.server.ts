@@ -22,7 +22,7 @@ export async function loadLastCompletedDischarge(
     .maybeSingle();
 
   if (error) {
-    console.error("[loadLastCompletedDischarge]", error);
+    console.error("[loadLastCompletedDischarge]");
     throw new Error("Não foi possível consultar a última Alta deste leito.");
   }
   if (!data?.completed_at || !data.last_answer_id) return null;
@@ -34,7 +34,7 @@ export async function loadLastCompletedDischarge(
       .select("name")
       .eq("id", data.assigned_staff_id)
       .maybeSingle();
-    if (staffError) console.error("[loadLastCompletedDischarge:staff]", staffError);
+    if (staffError) console.error("[loadLastCompletedDischarge:staff]");
     staffName = staff?.name ?? null;
   }
 

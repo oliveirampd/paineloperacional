@@ -20,7 +20,7 @@ const importInput = z.object({
 async function verifyImportCode(supplied: string) {
   const configured = process.env.PREDICTIONS_IMPORT_KEY;
   if (!configured || configured.length < 12) {
-    throw new Error("Configure PREDICTIONS_IMPORT_KEY como Secret no Cloudflare.");
+    throw new Error("Importação temporariamente indisponível.");
   }
   const encoder = new TextEncoder();
   const [expected, actual] = await Promise.all([
@@ -50,7 +50,7 @@ export const uploadDischargePredictions = createServerFn({ method: "POST" })
     const browserSupabaseUrl = process.env.VITE_SUPABASE_URL;
     if (workerSupabaseUrl && browserSupabaseUrl &&
         new URL(workerSupabaseUrl).hostname !== new URL(browserSupabaseUrl).hostname) {
-      throw new Error("O Cloudflare está conectado a um projeto Supabase diferente do painel. Confira SUPABASE_URL.");
+      throw new Error("Importação temporariamente indisponível.");
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -64,16 +64,14 @@ export const uploadDischargePredictions = createServerFn({ method: "POST" })
       const code = (error.code || "").toUpperCase();
       const reference = /^[A-Z0-9]{3,18}$/.test(code) ? code : `HTTP ${status || "?"}`;
       console.error("[uploadDischargePredictions]", {
-        code: error.code,
+        code: reference,
         httpStatus: status,
-        message: error.message,
-        hint: error.hint,
       });
       let guidance: string;
       if (code === "PGRST202" || code === "PGRST205" || code === "42P01") {
         guidance = "Função ou tabela não encontrada pela API. Verifique o projeto Supabase usado pelo Cloudflare.";
       } else if (code === "42501" || status === 401 || status === 403) {
-        guidance = "Permissão recusada. Confira SUPABASE_SERVICE_ROLE_KEY no Worker e se a chave pertence ao projeto correto.";
+        guidance = "Permissão recusada. Acione o suporte do painel.";
       } else if (code === "23505") {
         guidance = "Há leitos duplicados na importação. Nenhum dado foi substituído.";
       } else {

@@ -76,8 +76,8 @@ export const Route = createFileRoute("/api/public/sync-health")({
             checkedAt: new Date().toISOString(),
             lastSuccessAt: state.last_success_at,
           }, { headers: HEADERS });
-        } catch (error) {
-          console.error("[sync-health] Falha ao consultar integridade:", error);
+        } catch {
+          console.error("[sync-health] Falha ao consultar integridade.");
           return Response.json(
             { status: "unavailable", checkedAt: new Date().toISOString() },
             { status: 503, headers: HEADERS },

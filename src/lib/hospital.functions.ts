@@ -54,7 +54,7 @@ export const createDischarge = createServerFn({ method: "POST" })
       status_updated_at: new Date().toISOString(),
     });
     if (error) {
-      console.error("[createDischarge]", error);
+      console.error("[createDischarge]");
       throw new Error("Não foi possível salvar a alta.");
     }
     return { ok: true as const };
@@ -63,7 +63,7 @@ export const createDischarge = createServerFn({ method: "POST" })
 const updateDischargeServiceOrderSchema = z.object({
   id: z.string().uuid(),
   service_order: z.string().trim().max(80).nullable(),
-});
+}).strict();
 
 export const updateDischargeServiceOrder = createServerFn({ method: "POST" })
   .validator((data: unknown) => updateDischargeServiceOrderSchema.parse(data))
@@ -77,9 +77,10 @@ export const updateDischargeServiceOrder = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !updated) {
-      console.error("[updateDischargeServiceOrder]", error);
+      console.error("[updateDischargeServiceOrder]");
       throw new Error("Não foi possível salvar a OS.");
     }
+    console.info("[updateDischargeServiceOrder]", { result: "updated", dischargeId: updated.id, actor: "unverified" });
     return { ok: true as const };
   });
 
@@ -100,6 +101,7 @@ export const resolvePausedDischarge = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !updated) throw new Error("Pendência já resolvida ou indisponível.");
+    console.info("[resolvePausedDischarge]", { result: "updated", dischargeId: updated.id, actor: "unverified" });
     return { ok: true as const };
   });
 
@@ -114,7 +116,7 @@ export const updateDischarge = createServerFn({ method: "POST" })
       .update({ ...data.patch, status_updated_at: new Date().toISOString() })
       .eq("id", data.id);
     if (error) {
-      console.error("[updateDischarge]", error);
+      console.error("[updateDischarge]");
       throw new Error("Não foi possível atualizar o leito.");
     }
     return { ok: true as const };
@@ -130,7 +132,7 @@ export const createStaff = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("staff").insert({ name: data.name });
     if (error) {
-      console.error("[createStaff]", error);
+      console.error("[createStaff]");
       throw new Error("Não foi possível adicionar o colaborador.");
     }
     return { ok: true as const };
@@ -149,7 +151,7 @@ export const updateStaffStatus = createServerFn({ method: "POST" })
       .update({ status: data.status, status_updated_at: new Date().toISOString() })
       .eq("id", data.id);
     if (error) {
-      console.error("[updateStaffStatus]", error);
+      console.error("[updateStaffStatus]");
       throw new Error("Não foi possível atualizar o colaborador.");
     }
     return { ok: true as const };
@@ -182,7 +184,7 @@ export const clearCompletions = createServerFn({ method: "POST" })
       .or("external_id.is.null,external_id.not.like.snapshot:last-completed:%")
       .gte("completed_at", since);
     if (error) {
-      console.error("[clearCompletions]", error);
+      console.error("[clearCompletions]");
       throw new Error("Não foi possível limpar as conclusões.");
     }
     return { ok: true as const };

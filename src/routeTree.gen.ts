@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ControlRouteImport } from './routes/control'
 import { Route as DiariaRouteImport } from './routes/diaria'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as ApiPublicSyncHealthRouteImport } from './routes/api/public/sync-health'
 import { Route as ApiPublicHooksSyncListo360RouteImport } from './routes/api/public/hooks/sync-listo360'
 import { Route as ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRouteImport } from './routes/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
 
@@ -36,6 +37,11 @@ const TvRoute = TvRouteImport.update({
   path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSyncHealthRoute = ApiPublicSyncHealthRouteImport.update({
+  id: '/api/public/sync-health',
+  path: '/api/public/sync-health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksSyncListo360Route =
   ApiPublicHooksSyncListo360RouteImport.update({
     id: '/api/public/hooks/sync-listo360',
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/control': typeof ControlRoute
   '/diaria': typeof DiariaRoute
   '/tv': typeof TvRoute
+  '/api/public/sync-health': typeof ApiPublicSyncHealthRoute
   '/api/public/hooks/sync-listo360': typeof ApiPublicHooksSyncListo360Route
   '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon': typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
 }
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/control': typeof ControlRoute
   '/diaria': typeof DiariaRoute
   '/tv': typeof TvRoute
+  '/api/public/sync-health': typeof ApiPublicSyncHealthRoute
   '/api/public/hooks/sync-listo360': typeof ApiPublicHooksSyncListo360Route
   '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon': typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
 }
@@ -71,6 +79,7 @@ export interface FileRoutesById {
   '/control': typeof ControlRoute
   '/diaria': typeof DiariaRoute
   '/tv': typeof TvRoute
+  '/api/public/sync-health': typeof ApiPublicSyncHealthRoute
   '/api/public/hooks/sync-listo360': typeof ApiPublicHooksSyncListo360Route
   '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon': typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
 }
@@ -81,6 +90,7 @@ export interface FileRouteTypes {
     | '/control'
     | '/diaria'
     | '/tv'
+    | '/api/public/sync-health'
     | '/api/public/hooks/sync-listo360'
     | '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
   fileRoutesByTo: FileRoutesByTo
@@ -89,6 +99,7 @@ export interface FileRouteTypes {
     | '/control'
     | '/diaria'
     | '/tv'
+    | '/api/public/sync-health'
     | '/api/public/hooks/sync-listo360'
     | '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
   id:
@@ -97,6 +108,7 @@ export interface FileRouteTypes {
     | '/control'
     | '/diaria'
     | '/tv'
+    | '/api/public/sync-health'
     | '/api/public/hooks/sync-listo360'
     | '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
   fileRoutesById: FileRoutesById
@@ -106,6 +118,7 @@ export interface RootRouteChildren {
   ControlRoute: typeof ControlRoute
   DiariaRoute: typeof DiariaRoute
   TvRoute: typeof TvRoute
+  ApiPublicSyncHealthRoute: typeof ApiPublicSyncHealthRoute
   ApiPublicHooksSyncListo360Route: typeof ApiPublicHooksSyncListo360Route
   ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute: typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
 }
@@ -140,6 +153,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/sync-health': {
+      id: '/api/public/sync-health'
+      path: '/api/public/sync-health'
+      fullPath: '/api/public/sync-health'
+      preLoaderRoute: typeof ApiPublicSyncHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-listo360': {
       id: '/api/public/hooks/sync-listo360'
       path: '/api/public/hooks/sync-listo360'
@@ -162,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   ControlRoute: ControlRoute,
   DiariaRoute: DiariaRoute,
   TvRoute: TvRoute,
+  ApiPublicSyncHealthRoute: ApiPublicSyncHealthRoute,
   ApiPublicHooksSyncListo360Route: ApiPublicHooksSyncListo360Route,
   ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute:
     ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute,
