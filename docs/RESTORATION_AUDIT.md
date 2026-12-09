@@ -114,3 +114,8 @@ Advisor não retornou alerta crítico; apenas informação esperada de tabela pr
 Pendente: autenticar no dashboard da conta que administra eofkwbbpltslfuyzcalj para configurar acesso backend sem expor chave; validar credenciais Listo e dados atuais; habilitar cron oficial e observar sucessos consecutivos.
 Pendente: build completo e comparação funcional com a release; TV/desktop e mobile 320/390px, incluindo overflow horizontal, tabelas, filtros, cards, carrosséis, rolagem, modais, legibilidade e áreas de toque.
 A reconstrução não está concluída até essas validações. Não há prova de recuperação integral dos dados entre outubro e a exclusão.
+
+
+## Franquia Losango verificada no dashboard
+
+Ciclo atual: 17/11/2026 a 17/12/2026. Egress 6,80/5 GB (136%) e Realtime 2.109.398/2.000.000 (105%). A carência terminou em 05/12/2026. O dashboard alerta que projetos acima da franquia podem ter requisições restringidas com HTTP 402. Criar o projeto substituto não reinicia o consumo da organização. Antes de produção, validar a API e decidir sobre renovação do ciclo ou plano da própria Losango, sem fazer upgrade pago automaticamente. Não transferir a chave do projeto original para solucionar esse limite.
