@@ -1,0 +1,104 @@
+# Auditoria para reconstrução fiel do Painel Higiene
+
+Data da verificação: 08/12/2026, horário de Brasília. Escopo: GitHub, Cloudflare Workers e Supabase.
+
+## Referência de código e publicação
+
+- Repositório atual: oliveirampd/paineloperacional, mesmo ID 1302681183 do antigo painelhigienehsl.
+- main: 64a207ddc38529796de002752d094d7b4175889a (07/11).
+- release/hsl-20261125: e6a3ad04d1bf9cca9ae34117929ba97a994fc018. Um commit à frente de main, com alterações de segurança, dependências, validações e testes.
+- Worker: painelhigienehsl, conta 28c72404d720a592d5faa97488c69bcc.
+- Versão preservada 421: 7e510c44-3100-445a-ab10-86d63c60b9e3, criada em 25/11, alias release-hsl-20261125.
+- O código baixado do Worker contém protectDynamicResponse, rejectUnauthorizedCron e auditoria de OS, compatíveis com a release de 25/11. Esta verificação de marcadores não é uma prova de igualdade binária.
+- A listagem de deployments retorna como mais recente a versão 420 de 07/11; settings e recursos da versão 421 apontam o artefato de 25/11. Preservar ambos e esclarecer a seleção efetiva no próximo deploy.
+- A referência de reconstrução é a release preservada, sem rebaixar para main.
+- Rotas presentes: / (redirecionamento), /tv, /diaria, /control, sync-listo360 e sync-health. Terminal Geral/Gestão não constam como rotas atuais desta release; não inferir que telas antigas em branches eram as telas publicadas.
+
+## Caminho dos dados
+
+Terminal: Supabase Cron -> POST do Worker com X-Cron-Secret -> TerminalSyncDurableObject singleton listo360 -> API Listo -> Supabase -> leitura paginada + Realtime na TV.
+Diária: server function -> API Listo diretamente -> cache temporário -> navegador. Não depende do banco para obter as rotinas diárias, mas consulta altas ativas para sobrepor o estado do leito.
+Serviço Listo: API backoffice, estabelecimento 1; credenciais exclusivamente no backend.
+Cron oficial: listo-terminal-sync, * * * * *, timeout HTTP 35s, segredo terminal_sync_cron_secret no Vault.
+Cron da Cloudflare vazio não comprova desativação do sync: o agendador oficial estava no Supabase. Não adicionar um segundo agendador.
+
+## Terminal e sincronização
+
+- Consulta das últimas 24h, páginas de 500, até 50 páginas; limite excedido ou erro interrompe a execução.
+- Token Listo reutilizado por 5min; uma renovação em HTTP 401/403.
+- Orçamento de chamadas Listo 25s; lock do sync 50s com renovação e atualização condicionada ao dono.
+- Backoff: 55s na primeira falha, 115s na segunda ou HTTP 429, 235s nas seguintes.
+- Terminal de leitos, desmontagem e Limpeza Terminal Box são distinguidos por external_id.
+- Boxes somente da rotina Limpeza Terminal Box nos setores 3C/3D/3E; localização começa por Box.
+- Exclusões ordinárias do Terminal: 3D, 3C, 12C, 5B, 9C e 13C, preservada a exceção específica de boxes.
+- Deduplicação por unidade + leito e rotina; answer ID maior determina a resposta mais nova.
+- Mesmo answer não reabre conclusão; novo ciclo comprovado pode reabrir.
+- Horários sem timezone são interpretados em Brasília UTC-3. Para Alta Parada, horário explícito válido da origem pode antecipar a primeira detecção; data sem hora/meia-noite artificial não comprova saída do paciente.
+- Status: 4/7 pausado; 5 manutenção; 3/6 concluído; 2 em execução sem fim ou concluído com fim; demais derivam de fim/início/colaborador.
+- Higiene iniciada/concluída supera desmontagem do mesmo ciclo; desmontagem antiga não reaparece como ativa.
+- Mudanças da origem só gravam campos alterados. service_order é manual e fica fora do payload do sync.
+- Ausência só permite remoção operacional de ativos cobertos pela janela após 3 consultas completas e pelo menos 90s. Resposta parcial/suspeita bloqueia limpeza. Concluídos e resoluções manuais são preservados.
+- Snapshot da última alta fica na própria discharges com prefixo snapshot:last-completed:. O tipo TypeScript menciona last_completed_discharges, mas os handlers atuais não dependem dessa tabela adicional.
+- TV lê staff/discharges em páginas de 500, assina Realtime, reconcilia a cada 60s e ao reconectar/voltar à aba.
+- Desmontagem some da apresentação ativa após 35min; higiene terminal e boxes após 4h. Não altera o banco nem cria conclusão.
+- Ordem dos cards: Alta Parada, Desmontagem, A Caminho, Execução; dentro do grupo, maior tempo primeiro.
+- Cores: laranja, roxo, azul e verde; atraso de execução vermelho sem piscar. Manter tabelas e detalhes conforme a release.
+- Médias de A Caminho e Em Execução usam os respectivos registros ativos. Concluídas do turno usam completed_at e status completed; completed_with_issues não é alta efetivamente concluída.
+- Resolução pública limitada a pausado/manutenção -> completed_with_issues; OS pública limitada às mesmas pendências.
+
+## Diária
+
+- Turnos BRT: manhã 06:20–13:40; tarde 13:40–22:00; noite 22:00–06:20.
+- Consulta do turno atual com margem de 10min antes do início, filtragem final pelo evento dentro do turno.
+- Poll do navegador 30s; cache de resultado 30s; token 5min; orçamento Listo 9s.
+- Cache anterior de até 12h é contingência identificada como dado anterior, não prova de operação atual.
+- Mapa exclui 12C e 13C; concorrente exclui adicionalmente 5B, 5C, 9C, 3C e 3D.
+- Concorrente e camareira mantidas separadamente por leito. Repetições somam ciclos distintos, preservando ×N.
+- Estado de conclusão vence empate; nova execução posterior pode substituir conclusão antiga.
+- Indicadores/cobertura usam os denominadores elegíveis de cada rotina; preservar filtros de bloco, rotina e situação.
+- Animações contínuas dos ícones ativos estão preservadas; respeitar redução de movimento.
+
+## Banco e permissões
+
+Projeto reativado: eofkwbbpltslfuyzcalj, organização oliveirampd.
+Projeto configurado no Worker/cliente antigo: onhseaydchlxldoypqjg; inacessível às conexões atuais e apontado pelo usuário como excluído.
+A conta aberta no navegador, losangoparte@gmail.com, não possui projetos.
+
+Consulta direta após reativação encontrou 734 registros em discharges e 221 em staff. As contagens iniciais de list_tables eram estimativas zero e estavam incorretas.
+Datas dos registros: staff entre agosto e 11/10; discharges entre agosto e 11/10, status até 12/10/2026. São dados históricos, não sync atual.
+Dos 734 registros, 354 têm prefixo listo: e 379 snapshot:. Não extrapolar completude do histórico.
+Ainda existem status ativos antigos; não publicá-los como operação atual. Antes da migração operacional, preservar a cópia e estabelecer separação segura entre dados antigos e fonte atual, sem inventar conclusões.
+
+Estrutura restaurada no projeto existente:
+- staff e discharges pré-existentes, external_id único, vínculos entre equipe e alta;
+- service_order, discharge_predictions, RPC de substituição, predicted_at e trigger;
+- sync_runtime_state, lock/backoff, snapshot de origem e RLS;
+- correção do trigger compartilhado para respeitar staff_status e horários da origem;
+- privilégios clientes restritos conforme release de 25/11.
+
+TV/Diária permitem leitura pública conforme o acesso original. Escritas gerais do Controle exigem Supabase Auth, usuário não anônimo e app_metadata.painel_role operator/admin. Nunca usar user_metadata para autorizar.
+Importação de previsões exige PREDICTIONS_IMPORT_KEY, validação e descarte de colunas pessoais; novo lote substitui o anterior.
+Service role/secret key somente no Worker. Publicável somente no cliente.
+sync_runtime_state é privado, sem política pública e sem publicação Realtime: aviso informativo do advisor é esperado.
+
+## Infraestrutura e recuperação
+
+- Endereço workers.dev foi reabilitado. Código, assets, namespace Durable Object e nomes de segredos permanecem preservados.
+- Segredos presentes: LISTO360_EMAIL, LISTO360_PASSWORD, SUPABASE_SERVICE_ROLE_KEY, SYNC_CRON_SECRET, PREDICTIONS_IMPORT_KEY. Presença não valida os valores ou sua vigência.
+- Nenhum KV; R2 não habilitado; único D1 listado é Orbyt, sem relação com este painel.
+- Durable Object usado como executor; implementação preservada não grava uma cópia do banco em seu storage.
+- Sem artefatos Actions e sem releases GitHub. Na árvore atual não há dump de registros; SQLs são migrações de estrutura.
+- O navegador abriu Terminal/Diária, porém sync-health estava unavailable. Abertura do layout não comprova restauração funcional.
+- Não foram reativados agendamentos sem credenciais e conexão verificadas.
+- A ligação com o novo projeto precisa de URL, chave pública, chave backend e novo build do cliente: VITE_SUPABASE_URL está incorporada no bundle. Alterar só variáveis do Worker é insuficiente.
+- Recriar Vault/Cron somente após validar a chamada autenticada e o schema.
+
+## Verificações realizadas e pendentes
+
+Passaram 23 testes Bun de segurança, escrita limitada, timeout e alerta de sync; passaram também seis suítes Node existentes: CSV, XLS, sync safety, agregação Diária, paginação e motion do Terminal.
+Teste SQL preservado client_table_privileges passou no projeto reativado.
+Advisor não retornou alerta crítico; apenas informação esperada de tabela privada sem política pública.
+
+Pendente: autenticar no dashboard da conta que administra eofkwbbpltslfuyzcalj para configurar acesso backend sem expor chave; validar credenciais Listo e dados atuais; habilitar cron oficial e observar sucessos consecutivos.
+Pendente: build completo e comparação funcional com a release; TV/desktop e mobile 320/390px, incluindo overflow horizontal, tabelas, filtros, cards, carrosséis, rolagem, modais, legibilidade e áreas de toque.
+A reconstrução não está concluída até essas validações. Não há prova de recuperação integral dos dados entre outubro e a exclusão.
