@@ -1,3 +1,21 @@
+# Restauração em produção na Losango
+
+Destino: losangoparte@gmail.com, projeto rbrtkkeqytvnsoypylwv (sa-east-1). A conta original foi usada apenas para recuperação histórica, pois o usuário confirmou que a migração para Losango ocorreu por cota esgotada.
+
+Worker publicado: versão 427, 8ed428f7-6bea-4d2b-a7cc-9e63a87653b9; deployment 1d28e453-f23f-4d00-a181-9b623fcd395b. Código e componentes da release/hsl-20261125; configurações e bundle recompilados para Losango. Segredos backend do novo projeto somente na Cloudflare e Vault, sem Git.
+
+Sincronização manual: HTTP 200, ok=true, 3.879 respostas Listo em oito páginas, 69 colaboradores, 310 registros operacionais e 146 snapshots. Cron oficial listo-terminal-sync reativado a cada minuto após essa validação. Primeiro ciclo automático também HTTP 200, ok=true, sem alterações desnecessárias nem erros. Terminal exibiu dados atuais e confirmação de sync; Diária confirmou atualização em 30s com registros do turno.
+
+Recuperação histórica: 221 colaboradores e 734 registros preservados em recovery_archive, privado e separado das tabelas operacionais. Não existe prova de recuperação integral do histórico posterior a outubro ou dos usuários Auth do projeto excluído. Não afirmar restauração literal de todos os dados.
+
+Validação: build e check-public-build passaram. Teste SQL de privilégios passou na Losango. Fixture responsiva de Terminal e Diária passou de 320 a 3840px, sem overflow horizontal; modais em 320px, foco, Escape, filtros, temas, rolagem automática e áreas de toque conferidos. Console da fixture registrou apenas falhas do WebSocket de desenvolvimento do Vite; sem mutações encaminhadas ao backend. Nenhuma regra operacional alterada.
+
+Limitação de capacidade: organização Losango também está acima da franquia no ciclo 17/11–17/12/2026: egress 6,80/5 GB e Realtime 2.109.398/2.000.000. API e sync funcionaram nas verificações, mas isso não elimina risco de restrição HTTP 402. Criar projeto não reinicia franquia. Nenhum plano pago contratado.
+
+As seções abaixo são o registro cronológico do levantamento anterior; estados pendentes e contagens operacionais vazias nelas foram superados pelas verificações acima.
+
+---
+
 # Estado corrigido da reconstrução
 
 Destino aprovado pelo usuário: organização losangoparte@gmail.com (swyhkaldrxmyastovoxc). A migração anterior para essa conta ocorreu por esgotamento da franquia da organização original, conforme confirmação do usuário. O projeto eofkwbbpltslfuyzcalj não será usado como destino de produção.
