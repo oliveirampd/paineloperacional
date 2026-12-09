@@ -1,3 +1,15 @@
+# Estado corrigido da reconstrução
+
+Destino aprovado pelo usuário: organização losangoparte@gmail.com (swyhkaldrxmyastovoxc). A migração anterior para essa conta ocorreu por esgotamento da franquia da organização original, conforme confirmação do usuário. O projeto eofkwbbpltslfuyzcalj não será usado como destino de produção.
+
+Novo projeto na Losango: rbrtkkeqytvnsoypylwv, região sa-east-1, plano gratuito. Estrutura da release reconstruída; cópia privada de 221 colaboradores e 734 registros em recovery_archive. As tabelas operacionais públicas continuam vazias para não apresentar estados antigos como atuais. Nenhuma chave do projeto original foi transferida para a Cloudflare nesta etapa.
+
+Pendente antes de publicar: conferir a franquia atual da Losango no painel de uso, configurar a chave backend do NOVO projeto e validar Listo, cron e responsividade. A consulta externa de REST retornou HTTP 403 sem diagnóstico conclusivo de franquia; não interpretar isso como prova de API liberada ou de quota esgotada. A migração de esquema e a cópia foram verificadas por SQL.
+
+As seções abaixo registram o levantamento anterior; qualquer menção ao eofkwbbpltslfuyzcalj como destino fica substituída por esta decisão.
+
+---
+
 # Auditoria para reconstrução fiel do Painel Higiene
 
 Data da verificação: 08/12/2026, horário de Brasília. Escopo: GitHub, Cloudflare Workers e Supabase.
