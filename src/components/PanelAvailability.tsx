@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { UnavailableAmbient } from "./UnavailableAmbient";
 
 const STATUS_TTL_MS = 15_000;
 
 export function PanelUnavailable({ loading = false }: { loading?: boolean }) {
   return <main className="panel-power-screen" aria-busy={loading} aria-live="polite">
+    {!loading && <UnavailableAmbient />}
     <div className={`panel-power-content ${loading ? "panel-power-checking" : "panel-power-off"}`}>
       <svg className="panel-power-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true">
         <path className="panel-power-ring" d="M20 14a23 23 0 1 0 24 0" />

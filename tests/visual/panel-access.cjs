@@ -47,14 +47,22 @@ let logs=""; server.stdout.on("data",d=>logs+=d); server.stderr.on("data",d=>log
     assert.equal(await p.getByRole("link").count(),0);assert.equal(await p.locator("input").count(),0);
     assert.equal((await p.locator("body").innerText()).trim(),"Painel temporariamente indisponível");
     assert.equal(await p.locator(".panel-power-symbol").evaluate(el=>getComputedStyle(el).animationName),"panel-power-down");
+    const ambient=p.locator(".panel-power-ambient");
+    await ambient.waitFor();
+    const before=await ambient.evaluate(el=>el.toDataURL());
+    await p.waitForTimeout(1100);
+    assert.notEqual(await ambient.evaluate(el=>el.toDataURL()),before,"Ambient animation must keep moving after entry");
+    await p.mouse.click(90,100); await p.waitForTimeout(250);
     const sizes=[];
     for(const width of [320,390,1920,3840]){
       await p.setViewportSize({width,height:width>1000?1080:640});
+      await p.waitForTimeout(150);
       const geometry=await p.evaluate(()=>({width:innerWidth,pageWidth:document.documentElement.scrollWidth}));
       assert(geometry.pageWidth<=width);sizes.push({screen:"off",...geometry});
       if([320,1920].includes(width))await p.screenshot({path:path.join(out,`unavailable-${width}.png`)});
     }
     await p.emulateMedia({reducedMotion:"reduce"});assert.equal(await p.locator(".panel-power-symbol").evaluate(el=>getComputedStyle(el).animationName),"none");
+    assert(await ambient.evaluate(el=>el.getContext("2d").getImageData(0,0,el.width,el.height).data.every(v=>v===0)),"Reduced motion must stop and clear the ambient effect");
     await p.waitForTimeout(5200);assert.equal(dataReads,countAfterOff);
     config.enabled=true;
     await p.getByRole("heading",{name:"Painel de Higienização Terminal",exact:true}).waitFor({timeout:9000});
