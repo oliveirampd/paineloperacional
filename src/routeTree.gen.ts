@@ -10,9 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ControlRouteImport } from './routes/control'
 import { Route as DiariaRouteImport } from './routes/diaria'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as ApiPublicPanelStatusRouteImport } from './routes/api/public/panel-status'
 import { Route as ApiPublicSyncHealthRouteImport } from './routes/api/public/sync-health'
 import { Route as ApiPublicHooksSyncListo360RouteImport } from './routes/api/public/hooks/sync-listo360'
 import { Route as ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRouteImport } from './routes/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
@@ -20,6 +22,11 @@ import { Route as ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRouteImport 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ControlRoute = ControlRouteImport.update({
@@ -35,6 +42,11 @@ const DiariaRoute = DiariaRouteImport.update({
 const TvRoute = TvRouteImport.update({
   id: '/tv',
   path: '/tv',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPanelStatusRoute = ApiPublicPanelStatusRouteImport.update({
+  id: '/api/public/panel-status',
+  path: '/api/public/panel-status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSyncHealthRoute = ApiPublicSyncHealthRouteImport.update({
@@ -57,18 +69,22 @@ const ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/control': typeof ControlRoute
   '/diaria': typeof DiariaRoute
   '/tv': typeof TvRoute
+  '/api/public/panel-status': typeof ApiPublicPanelStatusRoute
   '/api/public/sync-health': typeof ApiPublicSyncHealthRoute
   '/api/public/hooks/sync-listo360': typeof ApiPublicHooksSyncListo360Route
   '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon': typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/control': typeof ControlRoute
   '/diaria': typeof DiariaRoute
   '/tv': typeof TvRoute
+  '/api/public/panel-status': typeof ApiPublicPanelStatusRoute
   '/api/public/sync-health': typeof ApiPublicSyncHealthRoute
   '/api/public/hooks/sync-listo360': typeof ApiPublicHooksSyncListo360Route
   '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon': typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
@@ -76,9 +92,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/control': typeof ControlRoute
   '/diaria': typeof DiariaRoute
   '/tv': typeof TvRoute
+  '/api/public/panel-status': typeof ApiPublicPanelStatusRoute
   '/api/public/sync-health': typeof ApiPublicSyncHealthRoute
   '/api/public/hooks/sync-listo360': typeof ApiPublicHooksSyncListo360Route
   '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon': typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
@@ -87,27 +105,33 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/control'
     | '/diaria'
     | '/tv'
+    | '/api/public/panel-status'
     | '/api/public/sync-health'
     | '/api/public/hooks/sync-listo360'
     | '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/control'
     | '/diaria'
     | '/tv'
+    | '/api/public/panel-status'
     | '/api/public/sync-health'
     | '/api/public/hooks/sync-listo360'
     | '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/control'
     | '/diaria'
     | '/tv'
+    | '/api/public/panel-status'
     | '/api/public/sync-health'
     | '/api/public/hooks/sync-listo360'
     | '/api/public/hooks/src/routes/api/public/hooks/sync-healthcon'
@@ -115,9 +139,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   ControlRoute: typeof ControlRoute
   DiariaRoute: typeof DiariaRoute
   TvRoute: typeof TvRoute
+  ApiPublicPanelStatusRoute: typeof ApiPublicPanelStatusRoute
   ApiPublicSyncHealthRoute: typeof ApiPublicSyncHealthRoute
   ApiPublicHooksSyncListo360Route: typeof ApiPublicHooksSyncListo360Route
   ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute: typeof ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute
@@ -130,6 +156,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/control': {
@@ -151,6 +184,13 @@ declare module '@tanstack/react-router' {
       path: '/tv'
       fullPath: '/tv'
       preLoaderRoute: typeof TvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/panel-status': {
+      id: '/api/public/panel-status'
+      path: '/api/public/panel-status'
+      fullPath: '/api/public/panel-status'
+      preLoaderRoute: typeof ApiPublicPanelStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/sync-health': {
@@ -179,9 +219,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   ControlRoute: ControlRoute,
   DiariaRoute: DiariaRoute,
   TvRoute: TvRoute,
+  ApiPublicPanelStatusRoute: ApiPublicPanelStatusRoute,
   ApiPublicSyncHealthRoute: ApiPublicSyncHealthRoute,
   ApiPublicHooksSyncListo360Route: ApiPublicHooksSyncListo360Route,
   ApiPublicHooksSrcRoutesApiPublicHooksSyncHealthconRoute:

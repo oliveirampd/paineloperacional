@@ -14,7 +14,12 @@ export const getLastCompletedDischarge = createServerFn({ method: "GET" })
       .parse(data),
   )
   .handler(async ({ data }): Promise<LastCompletedDischarge | null> => {
+    const { assertPanelEnabled } = await import("@/lib/panelAccess.server");
+    await assertPanelEnabled();
     const { loadLastCompletedDischarge } = await import("@/lib/lastDischarge.server");
-    return loadLastCompletedDischarge(data.unit, data.bedNumber);
+    const result = await loadLastCompletedDischarge(data.unit, data.bedNumber);
+    await assertPanelEnabled();
+    return result;
   });
+
 

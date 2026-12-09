@@ -167,6 +167,8 @@ const report = {
           });
         if (url.pathname === "/api/public/sync-health")
           return r.fulfill({ json: { status: "healthy", lastSuccessAt: iso(0), ageSeconds: 0 } });
+        if (url.pathname === "/api/public/panel-status")
+          return r.fulfill({ json: { enabled: true, revision: 0, updated_at: iso(0) } });
         if (url.pathname.includes("/_serverFn/")) {
           const meta = Buffer.from(url.pathname.split("/").pop(), "base64").toString();
           if (meta.includes("getDailyBeds"))
@@ -554,3 +556,4 @@ const report = {
   console.error(e);
   process.exit(1);
 });
+

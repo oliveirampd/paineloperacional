@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /** App metadata is assigned by an administrator, unlike user metadata. */
 export async function assertOperator(): Promise<void> {
+  const { assertPanelEnabled } = await import("./panelAccess.server");
+  await assertPanelEnabled();
   const header = getRequest().headers.get("authorization");
   const token = /^Bearer\s+([^\s]+)$/i.exec(header ?? "")?.[1];
   if (!token) throw new Error("Operador não autenticado.");
@@ -17,3 +19,4 @@ export async function assertOperator(): Promise<void> {
     throw new Error("Usuário sem permissão de operador.");
   }
 }
+

@@ -37,6 +37,8 @@ async function verifyImportCode(supplied: string) {
 export const uploadDischargePredictions = createServerFn({ method: "POST" })
   .validator((data: unknown) => importInput.parse(data))
   .handler(async ({ data }) => {
+    const { assertPanelEnabled } = await import("@/lib/panelAccess.server");
+    await assertPanelEnabled();
     await verifyImportCode(data.code);
     const rows = normalizePriorityRows(data.rows);
     if (!rows.length) {
@@ -81,3 +83,4 @@ export const uploadDischargePredictions = createServerFn({ method: "POST" })
     }
     return { imported: Number(inserted ?? rows.length), ok: true as const };
   });
+

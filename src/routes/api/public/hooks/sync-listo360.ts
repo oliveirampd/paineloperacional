@@ -282,6 +282,10 @@ type TerminalSyncNamespace = {
 async function forwardListo360Sync(request: Request): Promise<Response> {
   const rejected = rejectUnauthorizedCron(request, process.env.SYNC_CRON_SECRET);
   if (rejected) return rejected;
+  const { readPanelAccess } = await import("@/lib/panelAccess.server");
+  if (!(await readPanelAccess()).enabled) {
+    return Response.json({ ok: true, skipped: true, reason: "panel_disabled" });
+  }
 
   const namespace = (cloudflareEnv as unknown as { TERMINAL_SYNC_DO?: TerminalSyncNamespace })
     .TERMINAL_SYNC_DO;
@@ -326,6 +330,10 @@ export async function handleListo360Sync(request: Request) {
   }
 
   try {
+    const { readPanelAccess } = await import("@/lib/panelAccess.server");
+    if (!(await readPanelAccess()).enabled) {
+      return Response.json({ ok: true, skipped: true, reason: "panel_disabled" });
+    }
     // O cliente admin central adapta os cabeçalhos tanto para a chave JWT
     // service_role quanto para a nova sb_secret_ (não usa Bearer com chave opaca).
     ({ supabaseAdmin: supabase } = await import("@/integrations/supabase/client.server"));
@@ -1075,4 +1083,5 @@ export async function handleListo360Sync(request: Request) {
     );
   }
 }
+
 

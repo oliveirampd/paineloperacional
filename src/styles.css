@@ -900,3 +900,16 @@
 @media (pointer: coarse) {
   :is(.tv-terminal-page, .dark.daily-panel-page) button { min-width: 44px; }
 }
+
+/* Public unavailable screen: no contact details or administration links. */
+.panel-power-screen { min-height: 100svh; width: 100%; max-width: 100%; display: grid; place-items: center; padding: 24px; background: #080a0d; color: #949da9; overflow: hidden; }
+.panel-power-content { width: 100%; max-width: 460px; text-align: center; }
+.panel-power-symbol { display: block; width: clamp(58px, 10vw, 90px); margin: 0 auto 28px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.panel-power-content h1 { font: 400 clamp(15px, 2vw, 20px)/1.6 system-ui, sans-serif; overflow-wrap: anywhere; min-height: 2em; }
+.panel-power-off .panel-power-symbol { animation: panel-power-down 1.6s ease-out both; }
+.panel-power-off h1 { animation: panel-message-in 1s .35s both; }
+.panel-power-checking .panel-power-symbol { opacity: .2; }
+.panel-power-on { min-width: 0; width: 100%; animation: panel-message-in .4s ease-out both; }
+@keyframes panel-power-down { 0% { color: #b9d3d1; opacity: 1; transform: scale(1); } 50% { color: #7b8c92; opacity: .65; } 100% { color: #68717d; opacity: .45; transform: scale(.96); } }
+@keyframes panel-message-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .panel-power-off .panel-power-symbol, .panel-power-off h1, .panel-power-on { animation: none; } .panel-power-off .panel-power-symbol { opacity: .45; } }

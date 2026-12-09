@@ -68,6 +68,8 @@ const updateDischargeServiceOrderSchema = z.object({
 export const updateDischargeServiceOrder = createServerFn({ method: "POST" })
   .validator((data: unknown) => updateDischargeServiceOrderSchema.parse(data))
   .handler(async ({ data }) => {
+    const { assertPanelEnabled } = await import("@/lib/panelAccess.server");
+    await assertPanelEnabled();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: updated, error } = await supabaseAdmin
       .from("discharges")
@@ -88,6 +90,8 @@ export const updateDischargeServiceOrder = createServerFn({ method: "POST" })
 export const resolvePausedDischarge = createServerFn({ method: "POST" })
   .validator((data: unknown) => z.object({ id: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data }) => {
+    const { assertPanelEnabled } = await import("@/lib/panelAccess.server");
+    await assertPanelEnabled();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: updated, error } = await supabaseAdmin
       .from("discharges")
@@ -189,4 +193,5 @@ export const clearCompletions = createServerFn({ method: "POST" })
     }
     return { ok: true as const };
   });
+
 

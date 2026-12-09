@@ -8,13 +8,21 @@ import {
   createRouter,
   RouterProvider,
   Outlet,
+  useRouterState,
 } from "@tanstack/react-router";
 import { Route as Terminal } from "../../src/routes/tv";
 import { Route as Daily } from "../../src/routes/diaria";
 import "../../src/styles.css";
-const root = createRootRoute({ component: Outlet });
+import { PanelAvailability } from "../../src/components/PanelAvailability";
+import { PanelAdministration } from "../../src/routes/admin";
+function FixtureRoot() {
+  const path = useRouterState({ select: state => state.location.pathname });
+  return path === "/admin" ? <Outlet /> : <PanelAvailability><Outlet /></PanelAvailability>;
+}
+const root = createRootRoute({ component: FixtureRoot });
 const router = createRouter({
   routeTree: root.addChildren([
+    createRoute({ getParentRoute: () => root, path: "/admin", component: PanelAdministration }),
     createRoute({ getParentRoute: () => root, path: "/tv", component: Terminal.options.component }),
     createRoute({
       getParentRoute: () => root,
@@ -24,3 +32,4 @@ const router = createRouter({
   ]),
 });
 createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);
+

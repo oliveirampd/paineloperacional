@@ -17,6 +17,8 @@ export const Route = createFileRoute("/api/public/sync-health")({
     handlers: {
       GET: async () => {
         try {
+          const { readPanelAccess } = await import("@/lib/panelAccess.server");
+          if (!(await readPanelAccess()).enabled) return Response.json({ status: "unavailable" }, { status: 503, headers: HEADERS });
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: state, error: stateError } = await supabaseAdmin
             .from("sync_runtime_state")
@@ -87,3 +89,4 @@ export const Route = createFileRoute("/api/public/sync-health")({
     },
   },
 });
+

@@ -7,6 +7,10 @@ mock.module("@tanstack/react-start", () => ({
   }),
 }));
 const id = "a2f79321-c94b-431d-b007-93452fb585da";
+let panelEnabled = true;
+mock.module("@/lib/panelAccess.server", () => ({
+  assertPanelEnabled: async () => { if (!panelEnabled) throw new Error("panel_disabled"); },
+}));
 let row;
 const update = mock(patch => ({
   eq: (field, value) => ({
@@ -33,8 +37,16 @@ const { resolvePausedDischarge, updateDischargeServiceOrder, createStaff } =
 beforeEach(() => {
   row = { id, status: "paused" };
   operator = false;
+  panelEnabled = true;
   update.mockClear();
   insert.mockClear();
+});
+
+test("disabled panel blocks both public TV writes before updating a row", async () => {
+  panelEnabled = false;
+  await expect(updateDischargeServiceOrder({ id, service_order: "OS" })).rejects.toThrow("panel_disabled");
+  await expect(resolvePausedDischarge({ id })).rejects.toThrow("panel_disabled");
+  expect(update).not.toHaveBeenCalled();
 });
 
 test("service order only accepts its own fields and only updates eligible rows", async () => {
@@ -65,3 +77,4 @@ test("operator guard precedes staff insertion", async () => {
   await createStaff({ name: "Exemplo" });
   expect(insert).toHaveBeenCalledTimes(1);
 });
+

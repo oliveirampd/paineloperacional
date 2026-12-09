@@ -7,6 +7,8 @@ export const Route = createFileRoute("/api/public/hooks/src/routes/api/public/ho
   server: {
     handlers: {
       GET: async () => {
+        const { assertPanelEnabled } = await import("@/lib/panelAccess.server");
+        await assertPanelEnabled();
 
         const response = await fetch(HEALTHCON);
 
@@ -22,3 +24,4 @@ export const Route = createFileRoute("/api/public/hooks/src/routes/api/public/ho
     },
   },
 });
+
