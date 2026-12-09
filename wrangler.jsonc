@@ -2,7 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "painelhigienehsl",
   "compatibility_date": "2026-08-10",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "main": ".output/server/index.mjs",
   "assets": {
     "binding": "ASSETS",
@@ -32,9 +34,9 @@
     }
   },
   "vars": {
-    "VITE_SUPABASE_URL": "https://onhseaydchlxldoypqjg.supabase.co",
-    "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_aKe1HX_url7X52R1VitKJg_-g0HMSTf",
-    "SUPABASE_URL": "https://onhseaydchlxldoypqjg.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_aKe1HX_url7X52R1VitKJg_-g0HMSTf"
+    "VITE_SUPABASE_URL": "https://rbrtkkeqytvnsoypylwv.supabase.co",
+    "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_tqNpwpic8z32vFN6CTdLAg_FUwdvX9r",
+    "SUPABASE_URL": "https://rbrtkkeqytvnsoypylwv.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_tqNpwpic8z32vFN6CTdLAg_FUwdvX9r"
   }
 }
