@@ -80,12 +80,14 @@ describe("aviso de sincronização do Terminal", () => {
     expect(recovered.label).toBe("ao vivo");
   });
 
-  test("o Terminal usa a apresentação centralizada e o hook zera erros após sucesso", () => {
+  test("o Terminal mantém o indicador discreto, sem faixa técnica, e o monitor recupera após sucesso", () => {
     const tv = readFileSync("src/routes/tv.tsx", "utf8");
     const hook = readFileSync("src/hooks/useTerminalSyncHealth.ts", "utf8");
     expect(tv).toContain("describeTerminalSyncNotice(syncHealth, now)");
-    expect(tv).toContain("syncNotice.banner &&");
+    expect(tv).not.toContain("syncNotice.banner &&");
+    expect(tv).toContain("{syncNotice.label}");
     expect(tv).not.toContain("A sincronização com o Listo está atrasada ou falhou.");
     expect(hook).toContain("monitorFailures: 0");
   });
 });
+
