@@ -76,3 +76,20 @@ HMR WebSocket warnings are fixture-only; no application errors remain. Database
 privilege and availability switch tests passed transactionally and rolled back;
 no synthetic users/events were retained. Live cutover and real owner authentication
 remain pending dashboard configuration and the destination backend key.
+
+## Live cutover
+
+Worker version `42502260-5bc2-44fa-abbd-2c6d861d4e9a` was deployed on 11 December
+2026. Backend and cron secrets were configured only as Worker secret bindings;
+Listo credentials and the import key were inherited. The public status endpoint
+returned 200 and preserved enabled=true/revision=4. The first authorized sync
+returned 200/ok, read 5,352 Listo answers over 11 pages, and completed in 11.4s.
+The live Terminal displayed current operational records. The destination cron was
+enabled in accordance with the availability setting; the Losango cron was paused.
+
+Auth Site URL and allowed redirect were configured for the Worker `/admin` route.
+At the user's explicit authorization, an invitation was sent to the retained
+Losango account as Developer (the minimum role offered on this free organization).
+The owner must accept that invitation to permit default-SMTP login emails. This
+membership acceptance and real owner sign-in still require the user's action;
+do not claim those authentication checks completed until verified.
