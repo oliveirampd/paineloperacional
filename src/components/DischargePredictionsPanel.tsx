@@ -1,3 +1,4 @@
+import { usePageVisible } from "@/hooks/usePageVisible";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, FileUp, X } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ export function DischargePredictionsPanel({
   discharges: Discharge[];
   className?: string;
 }) {
+  const pageVisible = usePageVisible();
   const fileRef = useRef<HTMLInputElement>(null);
   const [predictions, setPredictions] = useState<PredictionRecord[]>([]);
   const [loadError, setLoadError] = useState(false);
@@ -57,10 +59,11 @@ export function DischargePredictionsPanel({
   }, []);
 
   useEffect(() => {
+    if (!pageVisible) return;
     void refresh();
     const interval = window.setInterval(() => void refresh(), 60_000);
     return () => window.clearInterval(interval);
-  }, [refresh]);
+  }, [refresh, pageVisible]);
 
   const visible = useMemo(() => {
     // Inclui leitos que já entraram em Altas Paradas, A Caminho, Higienização,
@@ -311,3 +314,4 @@ export function DischargePredictionsPanel({
     </section>
   );
 }
+

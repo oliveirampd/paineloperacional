@@ -1,3 +1,4 @@
+import { usePageVisible } from "@/hooks/usePageVisible";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Discharge, Staff } from "@/lib/hospital";
@@ -6,8 +7,12 @@ import { fetchPages } from "@/lib/fetchPages";
 const PAGE_SIZE = 500;
 
 async function fetchAllDischarges(): Promise<Discharge[]> {
+  // Covers the current BRT shift (including overnight), recent completions and
+  // dismantling reconciliation. Older bed history is read on demand separately.
+  const cutoff = new Date(Date.now() - 36 * 60 * 60_000).toISOString();
   return fetchPages<Discharge>((from, to) =>
     supabase.from("discharges").select("*")
+      .or(`status.neq.completed,completed_at.is.null,completed_at.gte.${cutoff}`)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
       .range(from, to),
@@ -24,12 +29,16 @@ async function fetchAllStaff(): Promise<Staff[]> {
 }
 
 export function useHospitalData() {
+  const pageVisible = usePageVisible();
   const [discharges, setDischarges] = useState<Discharge[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!pageVisible) return;
+    let subscribed = false;
+    let lastReadAt = 0;
     let mounted = true;
     let loadingNow = false;
     let reloadRequested = false;
@@ -37,6 +46,7 @@ export function useHospitalData() {
     let staffChanges: Array<{ eventType: string; new: unknown; old: unknown }> = [];
 
     async function loadAll() {
+      if (!mounted || document.visibilityState !== "visible") return;
       if (loadingNow) {
         reloadRequested = true;
         return;
@@ -52,6 +62,7 @@ export function useHospitalData() {
         if (!mounted) return;
         setDischarges(dischargeChanges.reduce(applyChange, rows));
         setStaff(staffChanges.reduce(applyChange, staffRows));
+        lastReadAt = Date.now();
         setError(null);
       } catch (cause) {
         console.error("[useHospitalData]", cause);
@@ -72,7 +83,8 @@ export function useHospitalData() {
       }
     }
 
-    const channel = supabase.channel("hospital-ops")
+    const initialRead = window.setTimeout(() => void loadAll(), 3000);
+    const channel = supabase.channel(`hospital-ops:${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "discharges" }, (payload) => {
         if (loadingNow) dischargeChanges.push(payload);
         else setDischarges((prev) => applyChange(prev, payload));
@@ -82,26 +94,31 @@ export function useHospitalData() {
         else setStaff((prev) => applyChange(prev, payload));
       })
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void loadAll();
+        if (status === "SUBSCRIBED") {
+          subscribed = true;
+          window.clearTimeout(initialRead);
+          void loadAll();
+        }
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          subscribed = false;
           if (mounted) setError("Conexão em tempo real interrompida. Reconectando.");
         }
       });
 
     // A leitura iniciada após SUBSCRIBED fecha a janela entre carga e assinatura.
-    void loadAll();
-    const onVisible = () => { if (document.visibilityState === "visible") void loadAll(); };
     window.addEventListener("online", loadAll);
-    document.addEventListener("visibilitychange", onVisible);
-    const reconcile = window.setInterval(() => void loadAll(), 60_000);
+    const reconcile = window.setInterval(() => {
+      // Realtime carries changes immediately; full reads only repair missed events.
+      if (!subscribed || Date.now() - lastReadAt >= 5 * 60_000) void loadAll();
+    }, 60_000);
     return () => {
       mounted = false;
+      window.clearTimeout(initialRead);
       window.clearInterval(reconcile);
       window.removeEventListener("online", loadAll);
-      document.removeEventListener("visibilitychange", onVisible);
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [pageVisible]);
 
   return { discharges, staff, loading, error };
 }
@@ -125,3 +142,4 @@ function applyChange<T extends { id: string }>(
   }
   return prev;
 }
+

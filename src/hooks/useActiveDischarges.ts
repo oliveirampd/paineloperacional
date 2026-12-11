@@ -1,3 +1,4 @@
+import { usePageVisible } from "@/hooks/usePageVisible";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Discharge } from "@/lib/hospital";
@@ -50,14 +51,19 @@ async function fetchActive(): Promise<ActiveDischarge[]> {
 
 /** Consulta enxuta da Diária, reconciliada após assinatura e reconexão. */
 export function useActiveDischarges() {
+  const pageVisible = usePageVisible();
   const [discharges, setDischarges] = useState<ActiveDischarge[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    if (!pageVisible) return;
+    let subscribed = false;
+    let lastReadAt = 0;
     let mounted = true;
     let loading = false;
     let reloadRequested = false;
     let buffered: Array<{ eventType: string; new: unknown; old: unknown }> = [];
     async function load() {
+      if (!mounted || document.visibilityState !== "visible") return;
       if (loading) { reloadRequested = true; return; }
       loading = true;
       buffered = [];
@@ -65,6 +71,7 @@ export function useActiveDischarges() {
         const rows = await fetchActive();
         if (!mounted) return;
         setDischarges(buffered.reduce(applyActiveChange, rows));
+        lastReadAt = Date.now();
         setError(null);
       } catch (cause) {
         console.error("[useActiveDischarges]", cause);
@@ -81,29 +88,36 @@ export function useActiveDischarges() {
       }
     }
 
-    const channel = supabase.channel("daily-active-discharges")
+    const initialRead = window.setTimeout(() => void load(), 3000);
+    const channel = supabase.channel(`daily-active-discharges:${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "discharges" }, (payload) => {
         if (loading) buffered.push(payload);
         else setDischarges((prev) => applyActiveChange(prev, payload));
       })
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") void load();
+        if (status === "SUBSCRIBED") {
+          subscribed = true;
+          window.clearTimeout(initialRead);
+          void load();
+        }
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          subscribed = false;
           if (mounted) setError("Conexão das altas interrompida. Reconectando.");
         }
       });
-    void load();
-    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
     window.addEventListener("online", load);
-    document.addEventListener("visibilitychange", onVisible);
-    const reconcile = window.setInterval(() => void load(), 60_000);
+    const reconcile = window.setInterval(() => {
+      // Realtime carries changes immediately; full reads only repair missed events.
+      if (!subscribed || Date.now() - lastReadAt >= 5 * 60_000) void load();
+    }, 60_000);
     return () => {
       mounted = false;
+      window.clearTimeout(initialRead);
       window.clearInterval(reconcile);
       window.removeEventListener("online", load);
-      document.removeEventListener("visibilitychange", onVisible);
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [pageVisible]);
   return { discharges, error };
 }
+

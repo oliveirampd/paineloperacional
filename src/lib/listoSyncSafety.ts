@@ -268,3 +268,12 @@ export function assessTerminalSyncHealth(input: TerminalSyncHealthInput) {
     missingInDatabase,
   };
 }
+
+
+/** Compare instants, not PostgreSQL/JS timestamp spellings (Z versus +00:00). */
+export function isNewerCompletion(candidate: string, stored: string | null | undefined): boolean {
+  const next = Date.parse(candidate);
+  if (!Number.isFinite(next)) return false;
+  const previous = stored ? Date.parse(stored) : NaN;
+  return !Number.isFinite(previous) || next > previous;
+}

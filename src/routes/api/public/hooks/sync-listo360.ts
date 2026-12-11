@@ -11,6 +11,7 @@ import {
   computeSyncBackoffMs,
   formatListoDateBRT,
   isNewerListoAnswer,
+  isNewerCompletion,
   isNewListoCycleAnswer,
   isSuspiciousListoCoverage,
   parseMissingSyncState,
@@ -806,7 +807,7 @@ export async function handleListo360Sync(request: Request) {
           completed_at: completedAt.toISOString(),
         };
         const previous = latestByBed.get(bedKey);
-        if (!previous || candidate.completed_at > previous.completed_at) {
+        if (!previous || isNewerCompletion(candidate.completed_at, previous.completed_at)) {
           latestByBed.set(bedKey, candidate);
         }
       }
@@ -823,7 +824,7 @@ export async function handleListo360Sync(request: Request) {
         );
         const updates = Array.from(latestByBed.values()).filter((row) => {
           const storedCompletedAt = storedByBed.get(row.external_id);
-          return !storedCompletedAt || row.completed_at > storedCompletedAt;
+          return isNewerCompletion(row.completed_at, storedCompletedAt);
         });
 
         if (updates.length) {

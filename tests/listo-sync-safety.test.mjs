@@ -248,3 +248,13 @@ assert.match(syncSource, /origem_estados_ativos: rawTerminalStatusCounts/);
 
 
 console.log("listo sync safety tests passed");
+
+
+// Equal instants must not trigger an upsert and a Realtime broadcast each minute.
+assert.equal(api.isNewerCompletion("2026-12-08T03:53:47.000Z", "2026-12-08T03:53:47+00:00"), false);
+assert.equal(api.isNewerCompletion("2026-12-08T03:53:47.000Z", "2026-12-08T00:53:47-03:00"), false);
+assert.equal(api.isNewerCompletion("2026-12-08T03:53:48.000Z", "2026-12-08T03:53:47+00:00"), true);
+assert.equal(api.isNewerCompletion("2026-12-08T03:53:46Z", "2026-12-08T03:53:47+00:00"), false);
+assert.equal(api.isNewerCompletion("invalid", null), false);
+assert.equal(api.isNewerCompletion("2026-12-08T03:53:47Z", null), true);
+assert.equal(api.isNewerCompletion("2026-12-08T03:53:47Z", "invalid"), true);
