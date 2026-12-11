@@ -1,0 +1,206 @@
+{
+  "fixture": "paused-operations-v1-20261105T184500Z",
+  "viewports": [
+    {
+      "width": 320,
+      "collapsed_cards_height": 641,
+      "expanded_cards_height": 506,
+      "gain_px": 135,
+      "overflow": false,
+      "os_save": true,
+      "cancel": true,
+      "complete": true,
+      "refresh_preserved_draft": true,
+      "scroll_retained": true,
+      "protected": {
+        "prefix": [
+          0,
+          0,
+          320,
+          657
+        ],
+        "staff": [
+          12,
+          657,
+          296,
+          340
+        ],
+        "cards": [
+          12,
+          1009,
+          296,
+          641
+        ]
+      }
+    },
+    {
+      "width": 390,
+      "collapsed_cards_height": 641,
+      "expanded_cards_height": 506,
+      "gain_px": 135,
+      "overflow": false,
+      "os_save": true,
+      "cancel": true,
+      "complete": true,
+      "refresh_preserved_draft": true,
+      "scroll_retained": true,
+      "protected": {
+        "prefix": [
+          0,
+          0,
+          390,
+          596
+        ],
+        "staff": [
+          12,
+          596,
+          366,
+          340
+        ],
+        "cards": [
+          12,
+          948,
+          366,
+          641
+        ]
+      }
+    },
+    {
+      "width": 768,
+      "collapsed_cards_height": 672,
+      "expanded_cards_height": 520,
+      "gain_px": 152,
+      "overflow": false,
+      "os_save": true,
+      "cancel": true,
+      "complete": true,
+      "refresh_preserved_draft": true,
+      "scroll_retained": true,
+      "protected": {
+        "prefix": [
+          0,
+          0,
+          768,
+          451
+        ],
+        "staff": [
+          16,
+          451,
+          736,
+          340
+        ],
+        "cards": [
+          16,
+          803,
+          736,
+          672
+        ]
+      }
+    },
+    {
+      "width": 1366,
+      "collapsed_cards_height": 560,
+      "expanded_cards_height": 364,
+      "gain_px": 196,
+      "overflow": false,
+      "os_save": true,
+      "cancel": true,
+      "complete": true,
+      "refresh_preserved_draft": true,
+      "scroll_retained": true,
+      "protected": {
+        "prefix": [
+          0,
+          0,
+          1366,
+          227
+        ],
+        "staff": [
+          1022,
+          227,
+          321,
+          628
+        ],
+        "cards": [
+          24,
+          227,
+          986,
+          560
+        ]
+      }
+    },
+    {
+      "width": 1920,
+      "collapsed_cards_height": 740,
+      "expanded_cards_height": 494,
+      "gain_px": 246,
+      "overflow": false,
+      "os_save": true,
+      "cancel": true,
+      "complete": true,
+      "refresh_preserved_draft": true,
+      "scroll_retained": true,
+      "protected": {
+        "prefix": [
+          0,
+          0,
+          1920,
+          227
+        ],
+        "staff": [
+          1437,
+          227,
+          459,
+          808
+        ],
+        "cards": [
+          24,
+          227,
+          1401,
+          740
+        ]
+      }
+    },
+    {
+      "width": 3840,
+      "collapsed_cards_height": 1820,
+      "expanded_cards_height": 1556,
+      "gain_px": 264,
+      "overflow": false,
+      "os_save": true,
+      "cancel": true,
+      "complete": true,
+      "refresh_preserved_draft": true,
+      "scroll_retained": true,
+      "protected": {
+        "prefix": [
+          0,
+          0,
+          3840,
+          227
+        ],
+        "staff": [
+          2877,
+          227,
+          939,
+          1888
+        ],
+        "cards": [
+          24,
+          227,
+          2841,
+          1820
+        ]
+      }
+    }
+  ],
+  "checks": [
+    "keyboard focus/Enter/Escape and restored focus",
+    "empty 390px",
+    "loading 390px",
+    "error 390px",
+    "motion enabled: expansion, delayed collapse and rapid reentry"
+  ],
+  "errors": [],
+  "browser": "158.0.8127.0"
+}

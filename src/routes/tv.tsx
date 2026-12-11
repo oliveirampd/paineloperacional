@@ -1,3 +1,4 @@
+import { PausedBedsSection } from "@/components/PausedBedsSection";
 import { isBedForTerminalCounts } from "@/lib/listoCycleTiming";
 import {
   isExcludedUnit,
@@ -192,6 +193,7 @@ function TvPage() {
   // A tela operacional não exibe faixas técnicas de divergência.
   const syncNotice = describeTerminalSyncNotice(syncHealth, now);
   const clock = useClock();
+  const [pausedExpanded, setPausedExpanded] = useState(false);
   const [selectedDischarge, setSelectedDischarge] = useState<Discharge | null>(null);
   const [selectedCardRect, setSelectedCardRect] = useState<DOMRect | null>(null);
   const [syncPulseVersion, setSyncPulseVersion] = useState(0);
@@ -868,7 +870,13 @@ function TvPage() {
         />
       </div>
 
-      <div className="flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,2fr)_minmax(0,1fr)] gap-3 px-4 lg:px-6 pb-4">
+      <div
+        className="terminal-operations-grid flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 px-4 lg:px-6 pb-4"
+        style={{
+          "--paused-row-size": pausedExpanded ? "clamp(12rem, 28vh, 20rem)" : "3.5rem",
+          "--terminal-cards-height": pausedExpanded ? "clamp(22rem, 60dvh, 32.5rem)" : "clamp(28rem, 76dvh, 42rem)",
+        } as React.CSSProperties}
+      >
         <TerminalBedsPanel
           inFlight={inFlight}
           enRoute={enRoute}
@@ -889,26 +897,32 @@ function TvPage() {
               : "order-2 lg:order-none lg:col-start-1 lg:col-span-8 lg:row-start-1"
           }
         />
-        <BedsPanel
-          title="Leitos Pausados"
-          icon={<CirclePause className="w-4 h-4 text-white/60" />}
+        <PausedBedsSection
           rows={completedIssues}
           nowMs={now}
-          staffMap={staffMap}
-          tone="red"
-          showReason
-          showServiceOrder
-          showComplete
-          hideCount
-          empty="Nenhum leito com pendência aberta."
-          flashVersions={flashVersions}
-          worstId={worstCase?.id}
-          className={
-            paused.length >= 4
-              ? "order-6 lg:order-none lg:col-start-1 lg:col-span-9 lg:row-start-2"
-              : "order-6 lg:order-none lg:col-start-1 lg:col-span-8 lg:row-start-2"
-          }
-        />
+          expanded={pausedExpanded}
+          onExpandedChange={setPausedExpanded}
+          className={paused.length >= 4
+            ? "order-6 lg:order-none lg:col-start-1 lg:col-span-9 lg:row-start-2"
+            : "order-6 lg:order-none lg:col-start-1 lg:col-span-8 lg:row-start-2"}
+        >
+          <BedsPanel
+            title="Leitos Pausados"
+            rows={completedIssues}
+            nowMs={now}
+            staffMap={staffMap}
+            tone="red"
+            showReason
+            showServiceOrder
+            showComplete
+            hideCount
+            embedded
+            autoScrollPaused={!pausedExpanded}
+            empty="Nenhum leito com pendência aberta."
+            flashVersions={flashVersions}
+            worstId={worstCase?.id}
+          />
+        </PausedBedsSection>
         <StaffPanel
           rows={staffRows}
           nowMs={now}
@@ -1298,7 +1312,7 @@ function TerminalBedsPanel({
 
   return (
     <section
-      className={`h-[520px] lg:h-full panel-surface rounded-xl border overflow-hidden flex flex-col lg:min-h-0 ${className ?? ""}`}
+      className={`terminal-bed-cards h-[520px] lg:h-full panel-surface rounded-xl border overflow-hidden flex flex-col lg:min-h-0 ${className ?? ""}`}
     >
       <div className="flex-none px-4 py-2 border-b border-white/10">
         <div className="flex items-baseline gap-2">
@@ -1541,6 +1555,8 @@ function BedsPanel({
   worstId,
   caption,
   hideCount,
+  embedded = false,
+  autoScrollPaused = false,
 }: {
   title: string;
   icon?: React.ReactNode;
@@ -1557,6 +1573,8 @@ function BedsPanel({
   worstId?: string;
   caption?: string;
   hideCount?: boolean;
+  embedded?: boolean;
+  autoScrollPaused?: boolean;
 }) {
   const renderBedLabel = (d: Discharge, isWorst: boolean | "") => (
     <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -1578,9 +1596,9 @@ function BedsPanel({
 
   return (
     <section
-      className={`h-[300px] lg:h-full panel-surface rounded-xl border overflow-hidden flex flex-col lg:min-h-0 min-w-0 max-w-full ${className ?? ""}`}
+      className={`${embedded ? "h-full" : "h-[300px] lg:h-full rounded-xl border"} panel-surface overflow-hidden flex flex-col lg:min-h-0 min-w-0 max-w-full ${className ?? ""}`}
     >
-      <div className="flex-none px-4 py-2 border-b border-white/10">
+      {!embedded && <div className="flex-none px-4 py-2 border-b border-white/10">
         <div className="flex items-baseline justify-between">
           <h2 className="text-base font-bold flex items-center gap-2">
             {icon}
@@ -1592,11 +1610,12 @@ function BedsPanel({
           <div className="hidden lg:block text-xs text-white/30 mt-0.5">{caption}</div>
         )}
       </div>
+      }
       <div className="terminal-panel-content flex-1 min-h-0 min-w-0 overflow-hidden">
         {rows.length === 0 ? (
           <div className="p-4 text-center text-white/40 text-sm">{empty}</div>
         ) : (
-          <AutoScroll>
+          <AutoScroll paused={autoScrollPaused}>
             <div className="min-w-0 max-w-full">
               <div className="space-y-2 p-2 md:hidden">
                 {rows.map((d) => {
@@ -1754,6 +1773,7 @@ function ServiceOrderEditor({
   compact?: boolean;
 }) {
   const [value, setValue] = useState(discharge.service_order ?? "");
+  const cancelNextBlur = useRef(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -1793,11 +1813,12 @@ function ServiceOrderEditor({
       aria-label={`OS do ${discharge.bed_number}`}
       placeholder="Adicionar OS"
       onChange={(event) => setValue(event.target.value)}
-      onBlur={() => void save()}
+      onBlur={() => { if (cancelNextBlur.current) { cancelNextBlur.current = false; return; } void save(); }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
+          cancelNextBlur.current = true;
           setValue(discharge.service_order ?? "");
           event.currentTarget.blur();
         }

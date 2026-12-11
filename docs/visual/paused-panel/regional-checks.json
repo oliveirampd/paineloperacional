@@ -1,0 +1,71 @@
+{
+  "method": "Comparação RGB regional explícita nos arquivos originais, sem redimensionamento nem criação de recortes; threshold 12.",
+  "checks": [
+    {
+      "id": "terminal--320--dark",
+      "rect": [
+        0,
+        0,
+        320,
+        657
+      ],
+      "reason": "Cabeçalho e indicadores preservados.",
+      "changed_pixels": 0
+    },
+    {
+      "id": "terminal--320--dark",
+      "rect": [
+        12,
+        657,
+        296,
+        340
+      ],
+      "reason": "Apresentação dos colaboradores preservada.",
+      "changed_pixels": 0
+    },
+    {
+      "id": "terminal--390--dark",
+      "rect": [
+        0,
+        0,
+        390,
+        596
+      ],
+      "reason": "Cabeçalho e indicadores preservados.",
+      "changed_pixels": 0
+    },
+    {
+      "id": "terminal--390--dark",
+      "rect": [
+        12,
+        596,
+        366,
+        340
+      ],
+      "reason": "Apresentação dos colaboradores preservada.",
+      "changed_pixels": 0
+    },
+    {
+      "id": "terminal--768--dark",
+      "rect": [
+        0,
+        0,
+        768,
+        451
+      ],
+      "reason": "Cabeçalho e indicadores preservados.",
+      "changed_pixels": 0
+    },
+    {
+      "id": "terminal--768--dark",
+      "rect": [
+        16,
+        451,
+        736,
+        340
+      ],
+      "reason": "Apresentação dos colaboradores preservada.",
+      "changed_pixels": 0
+    }
+  ]
+}

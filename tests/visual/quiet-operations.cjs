@@ -522,6 +522,7 @@ const report = {
     const touch = await touchContext.newPage();
     await touch.goto("http://127.0.0.1:8080/tv");
     await touch.locator(".tv-terminal-bed-card").first().waitFor();
+    await touch.locator("[data-paused-trigger]").tap();
     await touch
       .getByLabel(/^OS do/)
       .first()

@@ -1,10 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 
 // Auto-scroll vertical: se o conteúdo não couber, rola devagar em loop.
 // Ao perceber interação humana, entrega o controle por 15s e depois retoma
 // exatamente de onde a pessoa deixou a lista.
-export function AutoScroll({ children }: { children: ReactNode }) {
+export function AutoScroll({ children, paused = false }: { children: ReactNode; paused?: boolean }) {
+  const pausedRef = useRef(paused);
   const [ref, setRef] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) ref?.dispatchEvent(new Event("autoscroll:resume"));
+  }, [paused, ref]);
 
   useEffect(() => {
     if (!ref) return;
@@ -31,6 +36,7 @@ export function AutoScroll({ children }: { children: ReactNode }) {
     };
 
     const recheck = () => {
+      if (pausedRef.current) return;
       needs = ref.scrollHeight > ref.clientHeight + 4;
       if (!needs) {
         pos = 0;
@@ -40,6 +46,7 @@ export function AutoScroll({ children }: { children: ReactNode }) {
       }
     };
 
+    ref.addEventListener("autoscroll:resume", recheck);
     ref.addEventListener("wheel", pauseForUser, { passive: true });
     ref.addEventListener("touchstart", pauseForUser, { passive: true });
     ref.addEventListener("touchmove", pauseForUser, { passive: true });
@@ -56,7 +63,7 @@ export function AutoScroll({ children }: { children: ReactNode }) {
       const deltaSeconds = lastFrameAt === 0 ? 0 : Math.min((frameAt - lastFrameAt) / 1000, 0.05);
       lastFrameAt = frameAt;
       // TVs e celulares em segundo plano não precisam acumular rolagem.
-      if (document.hidden) {
+      if (document.hidden || pausedRef.current) {
         raf = requestAnimationFrame(step);
         return;
       }
@@ -89,6 +96,7 @@ export function AutoScroll({ children }: { children: ReactNode }) {
       cancelAnimationFrame(raf);
       ro.disconnect();
       mo.disconnect();
+      ref.removeEventListener("autoscroll:resume", recheck);
       ref.removeEventListener("wheel", pauseForUser);
       ref.removeEventListener("touchstart", pauseForUser);
       ref.removeEventListener("touchmove", pauseForUser);
@@ -107,3 +115,4 @@ export function AutoScroll({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
