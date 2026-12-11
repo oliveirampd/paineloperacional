@@ -30,8 +30,8 @@ migration alone does not make the administrator login ready.
 - Terminal/Control read active records and completions from the past 36 hours.
   This covers the current BRT shift, recent completions and dismantling checks;
   older bed history remains available through the existing on-demand endpoint.
-- Healthy Realtime subscriptions retain immediate changes. Full repair reads are
-  spaced five minutes apart; disconnected channels still retry every minute.
+- Healthy Realtime subscriptions retain immediate changes. Full repair reads remain
+  every minute while visible, including disconnected-channel recovery.
 - Initial loading waits for subscription, with a three-second fallback, avoiding
   the usual duplicate initial read. Each subscription instance has a unique name
   to allow safe cleanup/remount (visibility and React Strict Mode).

@@ -37,8 +37,6 @@ export function useHospitalData() {
 
   useEffect(() => {
     if (!pageVisible) return;
-    let subscribed = false;
-    let lastReadAt = 0;
     let mounted = true;
     let loadingNow = false;
     let reloadRequested = false;
@@ -62,7 +60,6 @@ export function useHospitalData() {
         if (!mounted) return;
         setDischarges(dischargeChanges.reduce(applyChange, rows));
         setStaff(staffChanges.reduce(applyChange, staffRows));
-        lastReadAt = Date.now();
         setError(null);
       } catch (cause) {
         console.error("[useHospitalData]", cause);
@@ -95,12 +92,10 @@ export function useHospitalData() {
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          subscribed = true;
           window.clearTimeout(initialRead);
           void loadAll();
         }
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          subscribed = false;
           if (mounted) setError("Conexão em tempo real interrompida. Reconectando.");
         }
       });
@@ -108,8 +103,8 @@ export function useHospitalData() {
     // A leitura iniciada após SUBSCRIBED fecha a janela entre carga e assinatura.
     window.addEventListener("online", loadAll);
     const reconcile = window.setInterval(() => {
-      // Realtime carries changes immediately; full reads only repair missed events.
-      if (!subscribed || Date.now() - lastReadAt >= 5 * 60_000) void loadAll();
+      // Keep the operational repair interval at one minute while visible.
+      void loadAll();
     }, 60_000);
     return () => {
       mounted = false;

@@ -40,16 +40,16 @@ afterEach(() => {
   effects=[]; reads=[]; channels=[]; removed=[]; timers.clear(); visible=true;
 });
 
-test("one load after subscription, five-minute repair, immediate events unchanged", async () => {
+test("one load after subscription, one-minute repair, immediate events unchanged", async () => {
   useHospitalData(); const cleanup = effects.pop()();
   expect(reads.length).toBe(0);
   channels[0].status("SUBSCRIBED"); await settle();
   expect(reads.length).toBe(2);
   expect(reads[0].filter).toBe("status.neq.completed,completed_at.is.null,completed_at.gte.2026-12-10T03:00:00.000Z");
   expect([...timers.values()].some(t => t.ms===3000)).toBe(false);
-  now += 60_000; tick(); await settle(); expect(reads.length).toBe(2);
-  now += 4*60_000; tick(); await settle(); expect(reads.length).toBe(4);
-  channels[0].status("CHANNEL_ERROR"); now+=60_000; tick(); await settle(); expect(reads.length).toBe(6);
+  now += 60_000; tick(); await settle(); expect(reads.length).toBe(4);
+  now += 60_000; tick(); await settle(); expect(reads.length).toBe(6);
+  channels[0].status("CHANNEL_ERROR"); now+=60_000; tick(); await settle(); expect(reads.length).toBe(8);
   cleanup(); expect(removed.length).toBe(1); expect(timers.size).toBe(0);
 });
 

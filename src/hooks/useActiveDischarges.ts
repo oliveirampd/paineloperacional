@@ -56,8 +56,6 @@ export function useActiveDischarges() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!pageVisible) return;
-    let subscribed = false;
-    let lastReadAt = 0;
     let mounted = true;
     let loading = false;
     let reloadRequested = false;
@@ -71,7 +69,6 @@ export function useActiveDischarges() {
         const rows = await fetchActive();
         if (!mounted) return;
         setDischarges(buffered.reduce(applyActiveChange, rows));
-        lastReadAt = Date.now();
         setError(null);
       } catch (cause) {
         console.error("[useActiveDischarges]", cause);
@@ -96,19 +93,17 @@ export function useActiveDischarges() {
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          subscribed = true;
           window.clearTimeout(initialRead);
           void load();
         }
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          subscribed = false;
           if (mounted) setError("Conexão das altas interrompida. Reconectando.");
         }
       });
     window.addEventListener("online", load);
     const reconcile = window.setInterval(() => {
-      // Realtime carries changes immediately; full reads only repair missed events.
-      if (!subscribed || Date.now() - lastReadAt >= 5 * 60_000) void load();
+      // Keep the operational repair interval at one minute while visible.
+      void load();
     }, 60_000);
     return () => {
       mounted = false;
