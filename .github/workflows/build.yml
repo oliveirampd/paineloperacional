@@ -34,6 +34,8 @@ jobs:
         run: node tests/predictions-xls.test.mjs
       - name: Test Listo sync safeguards
         run: node tests/listo-sync-safety.test.mjs
+      - name: Test Listo cycle times and bed-only metrics
+        run: node tests/listo-cycle-timing.test.mjs
       - name: Test daily aggregation
         run: node tests/daily-aggregation.test.mjs
       - name: Test paginated load

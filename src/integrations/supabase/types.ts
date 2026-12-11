@@ -57,6 +57,8 @@ export type Database = {
         Row: {
           assigned_staff_id: string | null
           bed_number: string
+          source_available_at: string | null
+          cleaning_started_at: string | null
           completed_at: string | null
           created_at: string
           external_id: string | null
@@ -72,6 +74,8 @@ export type Database = {
         Insert: {
           assigned_staff_id?: string | null
           bed_number: string
+          source_available_at?: string | null
+          cleaning_started_at?: string | null
           completed_at?: string | null
           created_at?: string
           external_id?: string | null
@@ -87,6 +91,8 @@ export type Database = {
         Update: {
           assigned_staff_id?: string | null
           bed_number?: string
+          source_available_at?: string | null
+          cleaning_started_at?: string | null
           completed_at?: string | null
           created_at?: string
           external_id?: string | null
@@ -410,3 +416,4 @@ export const Constants = {
     },
   },
 } as const
+

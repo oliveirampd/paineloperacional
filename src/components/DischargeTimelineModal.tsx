@@ -1,3 +1,4 @@
+import { minutesUntilCleaning } from "@/lib/listoCycleTiming";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   BedDouble, CheckCircle2, Clock3, Database, History, MapPin,
@@ -132,6 +133,7 @@ export function DischargeTimelineModal({
         : discharge.status === "in_progress"
           ? "Higiene em execução"
           : DISCHARGE_STATUS_LABELS[discharge.status];
+  const waitMinutes = minutesUntilCleaning(discharge.source_available_at, discharge.cleaning_started_at);
   const tone = STATUS_TONES[discharge.status];
   const theme = {
     "--bed-accent": tone.color,
@@ -225,6 +227,16 @@ export function DischargeTimelineModal({
               accent
             />
           </div>
+
+          <section className="bed-detail-reveal min-w-0 rounded-lg border border-[#293747] bg-[#0e151e] p-3 sm:p-4">
+            <h3 className="text-sm font-semibold text-[#f3f7fb]">Disponibilidade e início</h3>
+            <p className="mt-1 text-xs text-[#92a3b7]">Horários registrados no Listo · Brasília</p>
+            <div className="mt-3 grid min-w-0 grid-cols-2 gap-2">
+              <MetricCard icon={<Clock3 className="h-3.5 w-3.5" aria-hidden="true" />} label="Disponível no Listo" value={discharge.source_available_at ? new Date(discharge.source_available_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Não informado"} />
+              <MetricCard icon={<Timer className="h-3.5 w-3.5" aria-hidden="true" />} label="Tempo até iniciar" value={waitMinutes !== null ? durationLabel(waitMinutes) : discharge.cleaning_started_at ? "Sem horário de disponibilidade" : discharge.status === "waiting_cleaning" || discharge.status === "en_route" ? "Aguardando início" : "Não informado"} />
+            </div>
+            {discharge.cleaning_started_at && <p className="mt-2 text-xs text-[#a7b5c6]">Início da limpeza: {new Date(discharge.cleaning_started_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>}
+          </section>
 
           <section className="bed-detail-reveal bed-detail-reveal-third min-w-0 rounded-lg border border-[#293747] bg-[#0e151e] p-3 sm:p-4">
             <div className="flex min-w-0 items-center gap-2">
@@ -343,3 +355,4 @@ function HistoryMetric({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

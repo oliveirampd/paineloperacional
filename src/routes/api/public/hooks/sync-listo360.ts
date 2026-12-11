@@ -1,3 +1,4 @@
+import { listoCycleTiming } from "@/lib/listoCycleTiming";
 import { env as cloudflareEnv } from "cloudflare:workers";
 import { createFileRoute } from "@tanstack/react-router";
 import {
@@ -504,11 +505,13 @@ export async function handleListo360Sync(request: Request) {
         status_updated_at: string;
         last_answer_id: string | null;
         completed_at: string | null;
+        source_available_at: string | null;
+        cleaning_started_at: string | null;
       }[] = [];
       while (true) {
         const { data, error } = await supabase!
           .from("discharges")
-          .select("external_id, bed_number, unit, status, priority, pause_reason, assigned_staff_id, status_updated_at, last_answer_id, completed_at")
+          .select("external_id, bed_number, unit, status, priority, pause_reason, assigned_staff_id, status_updated_at, last_answer_id, completed_at, source_available_at, cleaning_started_at")
           .like("external_id", "listo:%")
           .order("external_id", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -563,6 +566,8 @@ export async function handleListo360Sync(request: Request) {
           pause_reason: prevRow.pause_reason,
           assigned_staff_id: prevRow.assigned_staff_id,
           status_updated_at: prevRow.status_updated_at,
+          source_available_at: prevRow.source_available_at,
+          cleaning_started_at: prevRow.cleaning_started_at,
           completed_at: prevRow.completed_at,
           last_answer_id: prevRow.last_answer_id,
           _debug: "mantida conclusão anterior (mesma resposta do Listo)",
@@ -603,6 +608,8 @@ export async function handleListo360Sync(request: Request) {
             pause_reason: extractComment(a.answerComment),
             assigned_staff_id: assigned ?? prevRow.assigned_staff_id,
             status_updated_at: prevRow.status_updated_at,
+            source_available_at: prevRow.source_available_at,
+            cleaning_started_at: prevRow.cleaning_started_at,
             completed_at: prevRow.completed_at,
             last_answer_id: String(a.id),
             _debug: "mantida desmontagem concluída (fonte antiga sem novo ciclo)",
@@ -670,6 +677,7 @@ export async function handleListo360Sync(request: Request) {
         assigned_staff_id: assigned,
         status_updated_at: statusUpdatedAt,
         completed_at: completedAt,
+        ...listoCycleTiming({ answerId: String(a.id), availableRaw: a.date, startedRaw: a.startTime, nowMs: Date.now(), previous: prevRow }),
         last_answer_id: String(a.id),
         _debug: debugInfo,
       };
@@ -747,6 +755,8 @@ export async function handleListo360Sync(request: Request) {
         prev.assigned_staff_id !== row.assigned_staff_id ||
         !sameTime(prev.status_updated_at, row.status_updated_at) ||
         !sameTime(prev.completed_at, row.completed_at) ||
+        !sameTime(prev.source_available_at, row.source_available_at) ||
+        !sameTime(prev.cleaning_started_at, row.cleaning_started_at) ||
         // O banco antigo armazena last_answer_id como TEXT, enquanto a API
         // Listo entrega número. Compare o valor normalizado, não o tipo JS.
         (prev.last_answer_id == null ? null : String(prev.last_answer_id)) !==

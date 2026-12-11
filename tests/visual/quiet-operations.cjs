@@ -52,6 +52,8 @@ const discharges = Array.from({ length: 80 }, (_, i) => {
     created_at: iso(400),
     status_updated_at: iso(i % 8 === 0 ? 850 : i % 8 === 2 ? 120 : 20 + (i % 40)),
     completed_at: status === "completed" ? iso(i % 30) : null,
+    source_available_at: iso(100),
+    cleaning_started_at: status === "waiting_cleaning" ? null : iso(40),
     last_answer_id: String(i + 1),
     priority: false,
     pause_reason:
@@ -73,6 +75,11 @@ discharges.push(
   ...discharges
     .filter((d) => d.status === "completed")
     .map((d) => ({ ...d, id: d.id + "snapshot", external_id: "snapshot:last-completed:" + d.id })),
+);
+// Boxes remain operational cards, but must not inflate the bed queue/cleaning KPIs.
+discharges.push(
+  {...discharges[0],id:"box-wait",external_id:"listo:box:bed:waiting",bed_number:"Box 990",unit:"BLOCO D 3 ANDAR",status:"waiting_cleaning",status_updated_at:iso(20),cleaning_started_at:null},
+  {...discharges[2],id:"box-active",external_id:"listo:box:bed:active",bed_number:"Box 991",unit:"BLOCO E 3 ANDAR",status:"in_progress",status_updated_at:iso(20)}
 );
 const events = beds.flatMap((b, i) =>
   ["concorrente", "camareira"]
@@ -166,7 +173,7 @@ const report = {
             headers: { "access-control-allow-origin": "*" },
           });
         if (url.pathname === "/api/public/sync-health")
-          return r.fulfill({ json: { status: "healthy", lastSuccessAt: iso(0), ageSeconds: 0 } });
+          return r.fulfill({ json: { status: "degraded", lastSuccessAt: iso(0), ageSeconds: 0, unobserved: 1 } });
         if (url.pathname === "/api/public/panel-status")
           return r.fulfill({ json: { enabled: true, revision: 0, updated_at: iso(0) } });
         if (url.pathname.includes("/_serverFn/")) {
@@ -215,6 +222,26 @@ const report = {
     for (const route of ["tv", "diaria"]) {
       await p.setViewportSize({ width: 1920, height: 1080 });
       await open(route);
+      if(route==="tv") {
+        assert.equal(await p.getByText("Há divergências entre os registros ativos e a última consulta do Listo. Confira os leitos no sistema de origem.",{exact:true}).count(),0,"technical divergence banner must be absent");
+        const ts = require("typescript");
+        const scopeJs=ts.transpileModule(fs.readFileSync(path.join(root,"src/lib/operationalScope.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
+        const {isExcludedUnit}=await import("data:text/javascript;base64,"+Buffer.from(scopeJs).toString("base64"));
+        const eligible=discharges.filter(d=>/^leito /i.test(d.bed_number)&&d.external_id.startsWith("listo:answer:")&&!isExcludedUnit(d.unit));
+        for(const [label,status] of [["Em Limpeza","in_progress"],["Altas Paradas","waiting_cleaning"]]) {
+          const expected=eligible.filter(d=>d.status===status).length;
+          const actual=await p.getByText(label,{exact:true}).locator("..").innerText();
+          assert(new RegExp("\\b"+expected+"\\b").test(actual),label+": "+actual+" expected "+expected);
+          report.scenarios.push({name:label+" excludes boxes",expected,actual});
+        }
+        assert(await p.getByRole("button").filter({hasText:"Box 990"}).count()>0,"box card must remain visible");
+        await p.getByRole("button").filter({hasText:"Box 991"}).click();
+        const detail=p.getByRole("dialog");
+        await detail.getByText("Disponível no Listo",{exact:true}).waitFor();
+        assert((await detail.getByText("Tempo até iniciar",{exact:true}).locator("../..").innerText()).includes("1h 00m"),"source wait time must be shown");
+        await p.getByLabel("Fechar detalhes do leito").click();
+        report.scenarios.push({name:"current Listo availability and wait shown in modal",passed:true});
+      }
       for (const width of [320, 360, 390, 430, 768, 1024, 1365, 1920, 3840]) {
         await p.setViewportSize({
           width,

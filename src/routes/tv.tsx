@@ -1,3 +1,4 @@
+import { isBedForTerminalCounts } from "@/lib/listoCycleTiming";
 import {
   isExcludedUnit,
   isTerminalUtiBoxUnit,
@@ -187,8 +188,8 @@ function TvPage() {
   const { discharges, staff, loading, error } = useHospitalData();
   const syncHealth = useTerminalSyncHealth();
   const now = useNow(15000);
-  // Falhas pontuais ficam discretas; interrupção persistente ou divergência
-  // comprovada continuam recebendo um alerta operacional visível.
+  // A integridade permanece no indicador discreto do cabeçalho.
+  // A tela operacional não exibe faixas técnicas de divergência.
   const syncNotice = describeTerminalSyncNotice(syncHealth, now);
   const clock = useClock();
   const [selectedDischarge, setSelectedDischarge] = useState<Discharge | null>(null);
@@ -291,6 +292,9 @@ function TvPage() {
     [filtered],
   );
 
+  const inFlightBeds = useMemo(() => inFlight.filter(isBedForTerminalCounts), [inFlight]);
+  const pausedBeds = useMemo(() => paused.filter(isBedForTerminalCounts), [paused]);
+
   // Pendências permanecem até uma resolução explícita, mesmo após 24 horas.
   const completedIssues = useMemo(() => {
     return filtered
@@ -388,13 +392,16 @@ function TvPage() {
   }, [inFlight, activeDesmont, staff]);
 
   const staffMap = useMemo(() => new Map(staff.map((s) => [s.id, s])), [staff]);
+  const selectedCurrentDischarge = selectedDischarge
+    ? discharges.find((d) => d.id === selectedDischarge.id) ?? selectedDischarge
+    : null;
 
   // Memória operacional local da TV: permite detectar acúmulo de fila mesmo após
   // pequenas atualizações do realtime. Não escreve no banco.
   const [queueHistory, setQueueHistory] = useState<Array<{ t: number; count: number }>>([]);
   useEffect(() => {
     try {
-      const raw = JSON.parse(localStorage.getItem("tv:queueHistory") || "[]") as Array<{
+      const raw = JSON.parse(localStorage.getItem("tv:bedQueueHistory:v2") || "[]") as Array<{
         t: number;
         count: number;
       }>;
@@ -407,28 +414,28 @@ function TvPage() {
     setQueueHistory((prev) => {
       const nowPoint = Date.now();
       const last = prev[prev.length - 1];
-      if (last && nowPoint - last.t < 2 * 60 * 1000 && last.count === paused.length) return prev;
-      const next = [...prev, { t: nowPoint, count: paused.length }].filter(
+      if (last && nowPoint - last.t < 2 * 60 * 1000 && last.count === pausedBeds.length) return prev;
+      const next = [...prev, { t: nowPoint, count: pausedBeds.length }].filter(
         (p) => nowPoint - p.t < 2 * 60 * 60 * 1000,
       );
-      localStorage.setItem("tv:queueHistory", JSON.stringify(next));
+      localStorage.setItem("tv:bedQueueHistory:v2", JSON.stringify(next));
       return next;
     });
-  }, [paused.length]);
+  }, [pausedBeds.length]);
 
   const queueDelta15 = useMemo(() => {
     if (!queueHistory.length) return 0;
     const target = now - 15 * 60 * 1000;
     const candidates = queueHistory.filter((p) => p.t <= target);
     const base = candidates[candidates.length - 1];
-    return base ? paused.length - base.count : 0;
-  }, [queueHistory, paused.length, now]);
+    return base ? pausedBeds.length - base.count : 0;
+  }, [queueHistory, pausedBeds.length, now]);
 
-  const oldestPausedMin = paused.length ? elapsedMinutes(paused[0].status_updated_at, now) : 0;
+  const oldestPausedMin = pausedBeds.length ? elapsedMinutes(pausedBeds[0].status_updated_at, now) : 0;
 
   const criticalBlock = useMemo(() => {
     const stats = new Map<string, { count: number; oldest: number }>();
-    for (const d of paused) {
+    for (const d of pausedBeds) {
       const block = bedBlock(d) ?? "Outro";
       const minutes = elapsedMinutes(d.status_updated_at, now);
       const cur = stats.get(block) ?? { count: 0, oldest: 0 };
@@ -439,19 +446,19 @@ function TvPage() {
         .map(([block, value]) => ({ block, ...value }))
         .sort((a, b) => b.count - a.count || b.oldest - a.oldest)[0] ?? null
     );
-  }, [paused, now]);
+  }, [pausedBeds, now]);
 
   const operationState =
-    paused.length >= 5 || queueDelta15 >= 3 || oldestPausedMin >= 45
+    pausedBeds.length >= 5 || queueDelta15 >= 3 || oldestPausedMin >= 45
       ? "critical"
-      : paused.length >= 2 || queueDelta15 >= 2 || oldestPausedMin >= 25
+      : pausedBeds.length >= 2 || queueDelta15 >= 2 || oldestPausedMin >= 25
         ? "attention"
         : "normal";
 
   const operationAttention = useMemo(() => {
     const items: string[] = [];
-    if (paused[0]) {
-      items.push(`${paused[0].bed_number} é a alta parada mais antiga (${oldestPausedMin} min)`);
+    if (pausedBeds[0]) {
+      items.push(`${pausedBeds[0].bed_number} é a alta parada mais antiga (${oldestPausedMin} min)`);
     }
     if (criticalBlock && criticalBlock.count >= 2) {
       items.push(`Bloco ${criticalBlock.block} concentra ${criticalBlock.count} altas paradas`);
@@ -464,21 +471,21 @@ function TvPage() {
     }
     if (!items.length) items.push("Sem exceções relevantes neste momento");
     return items.slice(0, 3);
-  }, [paused, oldestPausedMin, criticalBlock, queueDelta15, completedIssues.length]);
+  }, [pausedBeds, oldestPausedMin, criticalBlock, queueDelta15, completedIssues.length]);
 
   useEffect(() => {
     if (operationState !== "critical") return;
-    const key = `${paused.length}|${criticalBlock?.block ?? "-"}|${queueDelta15}`;
-    const last = localStorage.getItem("tv:lastOperationalAlert");
+    const key = `${pausedBeds.length}|${criticalBlock?.block ?? "-"}|${queueDelta15}`;
+    const last = localStorage.getItem("tv:bedOperationalAlert:v2");
     if (last === key) return;
-    localStorage.setItem("tv:lastOperationalAlert", key);
+    localStorage.setItem("tv:bedOperationalAlert:v2", key);
     toast.warning(
       criticalBlock
-        ? `Operação crítica: ${paused.length} altas paradas · Bloco ${criticalBlock.block} concentra ${criticalBlock.count}`
-        : `Operação crítica: ${paused.length} altas paradas`,
+        ? `Operação crítica: ${pausedBeds.length} altas paradas · Bloco ${criticalBlock.block} concentra ${criticalBlock.count}`
+        : `Operação crítica: ${pausedBeds.length} altas paradas`,
       { duration: 10000 },
     );
-  }, [operationState, paused.length, criticalBlock, queueDelta15]);
+  }, [operationState, pausedBeds.length, criticalBlock, queueDelta15]);
 
   // --- Extras (desktop/TV) ---
 
@@ -498,14 +505,14 @@ function TvPage() {
     if (!last || t - last.t > 5 * 60 * 1000) {
       historyRef.current.push({
         t,
-        inFlight: inFlight.length,
+        inFlight: inFlightBeds.length,
         enRoute: enRoute.length,
-        paused: paused.length,
+        paused: pausedBeds.length,
         completedIssues: completedIssues.length,
       });
       if (historyRef.current.length > 30) historyRef.current.shift();
     }
-  }, [inFlight.length, enRoute.length, paused.length, completedIssues.length]);
+  }, [inFlightBeds.length, enRoute.length, pausedBeds.length, completedIssues.length]);
 
   function trendFor(key: keyof Omit<Snapshot, "t">, currentValue: number): number | null {
     const hist = historyRef.current;
@@ -543,10 +550,10 @@ function TvPage() {
   }, [enRoute, now]);
 
   const avgExecution = useMemo(() => {
-    if (!inFlight.length) return null;
-    const sum = inFlight.reduce((acc, d) => acc + elapsedMinutes(d.status_updated_at, now), 0);
-    return Math.round(sum / inFlight.length);
-  }, [inFlight, now]);
+    if (!inFlightBeds.length) return null;
+    const sum = inFlightBeds.reduce((acc, d) => acc + elapsedMinutes(d.status_updated_at, now), 0);
+    return Math.round(sum / inFlightBeds.length);
+  }, [inFlightBeds, now]);
 
   // 4) Resumo do turno: quantas altas foram concluídas desde o início do turno em
   // curso (manhã/tarde/noite — ver turnoAtualBRT), separadas por bloco (D/E e B/C).
@@ -726,15 +733,6 @@ function TvPage() {
           {error ?? "Carregando dados do painel…"}
         </p>
       )}
-      {syncNotice.banner && (
-        <div
-          role="alert"
-          className="mx-3 mt-2 flex min-w-0 max-w-full items-start gap-2 rounded-md border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2 text-xs leading-relaxed text-amber-100 sm:mx-4 lg:mx-6"
-        >
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1 break-words">{syncNotice.banner}</span>
-        </div>
-      )}
 
       <div className="min-w-0 max-w-full flex-none overflow-hidden px-4 pt-2.5 lg:px-6">
         <div className="grid min-w-0 max-w-full gap-2 lg:grid-cols-2">
@@ -832,9 +830,9 @@ function TvPage() {
       <div className="flex-none grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 lg:gap-3 px-4 lg:px-6 py-2.5 lg:py-3">
         <KpiCard
           label="Em Limpeza"
-          value={inFlight.length}
+          value={inFlightBeds.length}
           accent="oklch(0.75 0.22 155)"
-          trend={trendFor("inFlight", inFlight.length)}
+          trend={trendFor("inFlight", inFlightBeds.length)}
         />
         <KpiCard
           label="A Caminho"
@@ -844,9 +842,9 @@ function TvPage() {
         />
         <KpiCard
           label="Altas Paradas"
-          value={paused.length}
+          value={pausedBeds.length}
           accent="oklch(0.78 0.2 60)"
-          trend={trendFor("paused", paused.length)}
+          trend={trendFor("paused", pausedBeds.length)}
           higherIsBad
         />
         <KpiCard
@@ -947,12 +945,12 @@ function TvPage() {
           </span>
         </span>
       </div>
-      {selectedDischarge && (
+      {selectedCurrentDischarge && (
         <DischargeTimelineModal
-          discharge={selectedDischarge}
+          discharge={selectedCurrentDischarge}
           staffName={
-            selectedDischarge.assigned_staff_id
-              ? staffMap.get(selectedDischarge.assigned_staff_id)?.name
+            selectedCurrentDischarge.assigned_staff_id
+              ? staffMap.get(selectedCurrentDischarge.assigned_staff_id)?.name
               : null
           }
           nowMs={now}
@@ -1255,7 +1253,7 @@ function TerminalBedsPanel({
     let b = 0;
     let c = 0;
     let outros = 0;
-    for (const d of paused) {
+    for (const d of paused.filter(isBedForTerminalCounts)) {
       const block = bedBlock(d);
       if (block === "D" || block === "E") de++;
       else if (block === "B") b++;
@@ -2008,3 +2006,4 @@ function StatusPill({ kind }: { kind: StaffActivity }) {
     </span>
   );
 }
+
