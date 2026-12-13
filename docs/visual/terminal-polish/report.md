@@ -1,0 +1,5 @@
+# Refinement after information removal
+
+Reference `d2d1b82a447c0113734e9f9db6c661179c0c5319`. The Terminal section header now flows in one row on TV/desktop, with responsive wrapping on narrow screens. Waiting cards no longer reserve an empty location line; their central text is vertically centered, with a modest increase of 1 px in the label and 2 px in the duration. All six tested first-card widths/heights are preserved within 1.2 px. At 1366/1920/3840 the first card starts 26 px higher. Original bed and collaborator name typography and card colors/grid remain. Only secondary timings received more emphasis. Overdue cards preserve green and display a red progress bar plus a red Estourado label; staff status uses Estourado rather than estourou.
+
+Six widths 320–3840 verified using the real Terminal with fixed synthetic data in Chromium, reduced-motion mode; no page overflow, clipped secondary time/status or application errors. Finalizados opens on click/touch and closes on Escape. Typecheck, build, public bundle and terminal motion checks passed. Styles are scoped to Terminal. No backend or data-flow changes. Physical TV/phone not tested.

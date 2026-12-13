@@ -1,0 +1,79 @@
+{
+  "reference": "d2d1b82a447c0113734e9f9db6c661179c0c5319",
+  "browser": "Chromium 158, synthetic fixture, pt-BR",
+  "viewports": [
+    {
+      "width": 320,
+      "first_card_width_px": 135,
+      "first_card_height_before_px": 129.59,
+      "first_card_height_after_px": 129.84,
+      "first_card_y_before": 933.11,
+      "first_card_y_after": 879.36,
+      "waiting_label_font": "12px",
+      "waiting_duration_font": "20px",
+      "overdue_cards_verified": 9,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "first_card_width_px": 170,
+      "first_card_height_before_px": 129.59,
+      "first_card_height_after_px": 129.84,
+      "first_card_y_before": 849.61,
+      "first_card_y_after": 849.61,
+      "waiting_label_font": "12px",
+      "waiting_duration_font": "20px",
+      "overdue_cards_verified": 9,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "first_card_width_px": 231.33,
+      "first_card_height_before_px": 137.16,
+      "first_card_height_after_px": 137.5,
+      "first_card_y_before": 730,
+      "first_card_y_after": 730,
+      "waiting_label_font": "13px",
+      "waiting_duration_font": "22px",
+      "overdue_cards_verified": 9,
+      "overflow": false
+    },
+    {
+      "width": 1366,
+      "first_card_width_px": 185.5,
+      "first_card_height_before_px": 140.84,
+      "first_card_height_after_px": 141.19,
+      "first_card_y_before": 220,
+      "first_card_y_after": 194,
+      "waiting_label_font": "13px",
+      "waiting_duration_font": "26px",
+      "overdue_cards_verified": 9,
+      "overflow": false
+    },
+    {
+      "width": 1920,
+      "first_card_width_px": 268.59,
+      "first_card_height_before_px": 140.84,
+      "first_card_height_after_px": 141.19,
+      "first_card_y_before": 220,
+      "first_card_y_after": 194,
+      "waiting_label_font": "13px",
+      "waiting_duration_font": "26px",
+      "overdue_cards_verified": 9,
+      "overflow": false
+    },
+    {
+      "width": 3840,
+      "first_card_width_px": 556.59,
+      "first_card_height_before_px": 140.84,
+      "first_card_height_after_px": 141.19,
+      "first_card_y_before": 220,
+      "first_card_y_after": 194,
+      "waiting_label_font": "13px",
+      "waiting_duration_font": "26px",
+      "overdue_cards_verified": 9,
+      "overflow": false
+    }
+  ],
+  "application_errors": []
+}

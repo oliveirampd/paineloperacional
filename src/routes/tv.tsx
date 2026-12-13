@@ -850,7 +850,7 @@ function TerminalBedsPanel({
     caminho: "A Caminho",
     execucao: "Em Execução",
   } as const;
-  // O vermelho indica tempo excedido apenas na barra de execução.
+  // O vermelho indica tempo excedido na barra e no rótulo, sem recolorir o card.
   const OVERDUE_COLOR = "oklch(0.68 0.19 25)";
 
   const terminalCards = [
@@ -924,17 +924,14 @@ function TerminalBedsPanel({
     <section
       className={`terminal-bed-cards h-[520px] lg:h-full panel-surface rounded-xl border overflow-hidden flex flex-col lg:min-h-0 ${className ?? ""}`}
     >
-      <div className="flex-none px-4 py-2 border-b border-white/10">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-bold sm:text-base">
-            <BrushCleaning className="w-4 h-4 text-white/60" />
+      <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/10 px-3 py-2 sm:px-4">
+          <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-bold sm:text-base">
+            <BrushCleaning className="h-4 w-4 shrink-0 text-white/60" />
             Leitos em Higienização
           </h2>
-          {completionsControl}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-1.5">
-          {/* Altas paradas por bloco — sempre visível, mobile incluso. */}
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto sm:flex-nowrap">
+          <div className="order-1 shrink-0 lg:order-3">{completionsControl}</div>
+          {/* Contagens por bloco integram a linha principal quando há espaço. */}
+          <div className="order-2 flex w-full min-w-0 flex-wrap items-center justify-start gap-1.5 lg:w-auto lg:justify-end">
             <span className="text-[11px] font-semibold normal-case tracking-normal text-white/40 sm:whitespace-nowrap sm:text-xs">
               Altas paradas por bloco:
             </span>
@@ -969,7 +966,6 @@ function TerminalBedsPanel({
               </span>
             ))}
           </div>
-        </div>
       </div>
       <div className="terminal-panel-content flex-1 min-h-0 overflow-hidden">
         {cards.length === 0 ? (
@@ -1040,25 +1036,23 @@ function TerminalBedsPanel({
                         {d.bed_number}
                       </span>
                       {(kind !== "parada" || isDismantling) && (
-                        <span className="shrink-0 font-mono text-xs tabular-nums text-white/80 sm:text-sm">
+                        <span className="qh-secondary-time shrink-0 font-mono text-xs tabular-nums sm:text-sm">
                           {formatElapsed(isDismantling ? dismantle.startedAt : d.status_updated_at, nowMs)}
                         </span>
                       )}
                     </div>
-                    <div className="flex-1 flex flex-col items-center justify-center py-1 text-center min-h-[48px]">
+                    <div className={`flex-1 flex flex-col items-center justify-center py-1 text-center ${kind === "parada" && !isDismantling ? "min-h-[63px] sm:min-h-[66px] lg:min-h-[70px]" : "min-h-[48px]"}`}>
                       {kind === "parada" && !isDismantling ? (
                         <>
-                          <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55 sm:text-xs">
+                          <span className="text-xs font-semibold normal-case tracking-normal text-white/70 sm:text-[13px]">
                             Alta parada há
                           </span>
                           <span
-                            className="mt-1 font-mono text-lg font-bold leading-none tabular-nums sm:text-xl lg:text-2xl"
+                            className="mt-1 font-mono text-xl font-bold leading-none tabular-nums sm:text-[22px] lg:text-[26px]"
                             style={{ color: "var(--qh-text)" }}
                           >
                             {formatElapsed(d.status_updated_at, nowMs)}
                           </span>
-                          {/* Preserve the approved card scale after removing the location line. */}
-                          <span aria-hidden="true" className="mt-1 h-[1lh] text-[11px] leading-tight sm:text-xs" />
                         </>
                       ) : (
                         <span
@@ -1080,11 +1074,12 @@ function TerminalBedsPanel({
                       >
                         {isDismantling ? KIND_LABEL.desmontagem : kind === "parada" ? "Desmontado" : KIND_LABEL[kind]}
                       </span>}
+                      {overtime && <span className="qh-overdue-label font-semibold leading-tight">Estourado</span>}
                       {kind === "caminho" && dismantle && !isDismantling && (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/65 sm:text-xs">Desmontado {formatClockTime(dismantle.startedAt)}</span>
+                        <span className="qh-secondary-time shrink-0 font-mono text-[11px] tabular-nums sm:text-xs">Desmontado {formatClockTime(dismantle.startedAt)}</span>
                       )}
                       {kind === "parada" && !isDismantling && (
-                        <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-white/50 sm:text-xs">
+                        <span className="qh-secondary-time ml-auto shrink-0 font-mono text-[11px] tabular-nums sm:text-xs">
                           Saída {d.source_available_at && Number.isFinite(Date.parse(d.source_available_at)) ? formatClockTime(d.source_available_at) : "—"}
                         </span>
                       )}
@@ -1543,14 +1538,14 @@ function StaffPanel({
                       {start && (
                         <div className="flex flex-col items-end ml-2">
                           <span
-                            className="font-mono tabular-nums text-xs"
+                            className="qh-secondary-time font-mono tabular-nums text-[13px]"
                             style={{
-                              color: overTarget ? "oklch(0.78 0.14 25)" : "currentColor",
+                              color: overTarget ? "oklch(0.82 0.13 25)" : undefined,
                             }}
                           >
                             {formatElapsed(start, nowMs)}
                           </span>
-                          <span className="font-mono tabular-nums text-xs text-white/40">
+                          <span className="qh-secondary-time font-mono tabular-nums text-xs">
                             início {formatClockTime(start)}
                           </span>
                         </div>
@@ -1569,8 +1564,8 @@ function StaffPanel({
                             }}
                           />
                         </div>
-                        <div className="mt-0.5 text-right text-xs font-mono text-white/35">
-                          meta {target}min{overTarget ? " · estourou" : ""}
+                        <div className="qh-secondary-time mt-0.5 text-right text-xs font-mono">
+                          meta {target}min{overTarget && <span className="qh-overdue-label"> · Estourado</span>}
                         </div>
                       </div>
                     )}
