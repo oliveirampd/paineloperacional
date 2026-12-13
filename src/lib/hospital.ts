@@ -36,10 +36,7 @@ export function elapsedMinutes(iso: string, nowMs: number): number {
 }
 
 export function formatElapsed(iso: string, nowMs: number): string {
-  return formatDurationMinutes(elapsedMinutes(iso, nowMs));
-}
-
-export function formatDurationMinutes(totalMin: number): string {
+  const totalMin = elapsedMinutes(iso, nowMs);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   if (h === 0) return `${m}m`;

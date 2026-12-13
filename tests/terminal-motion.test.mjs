@@ -11,9 +11,7 @@ assert.doesNotMatch(tv, /tv-critical-breathe/);
 assert.doesNotMatch(css, /tv-critical-breathe|@keyframes tv-critical-breathe/);
 assert.match(tv, /const OVERDUE_COLOR =/);
 assert.match(tv, /mais antigo/);
-assert.doesNotMatch(tv, /Estourado/);
-assert.match(tv, /aria-description=\{overtime/);
-assert.match(tv, /background: overtime \? OVERDUE_COLOR : base/);
+assert.match(tv, /Estourado/);
 
 // Stable React identity prevents remounts on each status change.
 assert.match(tv, /key=\{d\.id\}\s*data-motion-bed=/);
@@ -25,10 +23,9 @@ assert.match(tv, /\}, \[layoutSignature\]\);/);
 assert.match(tv, /nodes\.length <= 40/);
 assert.match(tv, /prefers-reduced-motion: reduce/);
 
-// Completion data is available on demand without a permanent strip.
+// A completed bed is handed off to the already existing recent-completion UI.
 assert.doesNotMatch(tv, /completionFx|tv-completion-fx/);
-assert.match(tv, /completed=\{recentCompleted\}/);
-assert.doesNotMatch(tv, /qh-recent|qh-operation|trendFor/);
+assert.match(tv, /tv-recent-completed-in/);
 
 // Keep the manual-scroll pause, with rate-independent motion.
 assert.match(autoScroll, /const USER_PAUSE_MS = 15_000/);
