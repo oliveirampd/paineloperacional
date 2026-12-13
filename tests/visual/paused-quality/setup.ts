@@ -4,6 +4,28 @@ import fixture from './fixture.json';
 const scenario=new URLSearchParams(location.search).get('state')??'default';
 const page=location.pathname.includes('diaria')?'/diaria':'/tv';
 const NativeDate=Date;
+if (scenario === 'terminal') {
+  const rows = fixture.discharges;
+  const ago = (minutes: number) => new NativeDate(fixture.NOW - minutes * 60000).toISOString();
+  for (const [i, minutes] of [4, 59, 72, 716].entries()) {
+    rows.push({ ...rows[0], id: 'wait' + i, external_id: 'listo:answer:wait' + i,
+      bed_number: 'Leito ' + (1114 + i), source_available_at: i ? ago(minutes) : null,
+      status_updated_at: ago(minutes) });
+  }
+  for (const [i, minutes] of [74, 75, 76].entries()) {
+    rows.push({ ...rows[2], id: 'test' + i, external_id: 'listo:answer:test' + i,
+      bed_number: 'Leito ' + (1418 + i), cleaning_started_at: ago(minutes),
+      status_updated_at: ago(minutes) });
+  }
+  for (let i = 0; i < 54; i++) {
+    rows.push({ ...rows[5], id: 'done' + i, external_id: 'snapshot:last-completed:done' + i,
+      bed_number: 'Leito ' + (2100 + i), assigned_staff_id: i % 3 ? 's0' : null, completed_at: ago(i) });
+  }
+  rows.push({ ...rows[5], id: 'box69', external_id: 'listo:box:bed:69',
+    unit: 'BLOCO E 3 ANDAR', bed_number: 'Box 69', completed_at: ago(2) });
+  const paused = rows.find(row => row.status === 'paused');
+  if (paused) Object.assign(paused, { service_order: '12345' });
+}
 class FixedDate extends NativeDate { constructor(...args:any[]){super(...(args.length?args:[fixture.NOW]) as [any]);} static now(){return fixture.NOW;} }
 window.Date=FixedDate as DateConstructor;
 class FixtureSocket extends EventTarget {

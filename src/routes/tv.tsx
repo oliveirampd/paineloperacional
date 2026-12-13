@@ -1,21 +1,9 @@
 import { PausedBedsSection } from "@/components/PausedBedsSection";
-import { isBedForTerminalCounts } from "@/lib/listoCycleTiming";
-import {
-  isExcludedUnit,
-  isTerminalUtiBoxUnit,
-  operationalBedKey,
-} from "@/lib/operationalScope";
+import { averageDirtyVacancyMinutes, isBedForTerminalCounts } from "@/lib/listoCycleTiming";
+import { isExcludedUnit, isTerminalUtiBoxUnit, operationalBedKey } from "@/lib/operationalScope";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-   BrushCleaning,
-  CirclePause,
-  UsersRound,
-  CircleCheck,
-  BadgeCheck,
-   AlertTriangle,
-  Activity,
-} from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BrushCleaning, CirclePause, UsersRound, CircleCheck, X } from "lucide-react";
 
 import { toast } from "sonner";
 import { resolvePausedDischarge, updateDischargeServiceOrder } from "@/lib/hospital.functions";
@@ -32,6 +20,7 @@ import { useNow } from "@/hooks/useNow";
 import {
   elapsedMinutes,
   formatElapsed,
+  formatDurationMinutes,
   formatClockTime,
   type Discharge,
   type Staff,
@@ -88,8 +77,11 @@ function dismantleWasSuperseded(dismantle: Discharge, rows: Discharge[]): boolea
     if (!Number.isFinite(terminalMoment) || terminalMoment < dismantleStart - toleranceMs) {
       return false;
     }
-    return row.status !== "completed" || !row.completed_at ||
-      new Date(row.completed_at).getTime() >= dismantleStart;
+    return (
+      row.status !== "completed" ||
+      !row.completed_at ||
+      new Date(row.completed_at).getTime() >= dismantleStart
+    );
   });
 }
 const isTerminalDisplayLocation = (d: Discharge) => isBed(d) || isTerminalBox(d);
@@ -125,10 +117,6 @@ function turnoAtualBRT(nowMs: number): { label: Turno; startMs: number } {
     return { label: "tarde", startMs: startAt(13, 40) };
   if (minutos < 6 * 60 + 20) return { label: "noite", startMs: startAt(22, 0, -1) };
   return { label: "noite", startMs: startAt(22, 0) };
-}
-
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
 type StaffActivity = "desmontando" | "em_alta" | "disponivel";
@@ -223,24 +211,17 @@ function TvPage() {
       const externalId = d.external_id ?? "";
       const before = prev.get(externalId);
       if (!isFirstRun && before === undefined && externalId) {
-        entryVersionRef.current.set(
-          externalId,
-          (entryVersionRef.current.get(externalId) ?? 0) + 1,
-        );
+        entryVersionRef.current.set(externalId, (entryVersionRef.current.get(externalId) ?? 0) + 1);
         mudou = true;
       }
       if (before !== undefined && before !== d.status) {
-        flashVersionRef.current.set(
-          externalId,
-          (flashVersionRef.current.get(externalId) ?? 0) + 1,
-        );
+        flashVersionRef.current.set(externalId, (flashVersionRef.current.get(externalId) ?? 0) + 1);
         mudou = true;
       }
     }
     prevStatusRef.current = new Map(discharges.map((d) => [d.external_id ?? "", d.status]));
     if (mudou || isFirstRun) forceFlashRerender((n) => n + 1);
   }, [discharges]);
-
 
   const flashVersions = flashVersionRef.current;
   const entryVersions = entryVersionRef.current;
@@ -250,11 +231,11 @@ function TvPage() {
   // Apenas a apresentação é filtrada: não inventa conclusão nem altera o sync.
   // O relógio atualiza a cada 15 s, mesmo entre duas sincronizações.
   const filtered = useMemo(
-    () => discharges.filter((d) =>
-      !isExcluded(d) &&
-      isTerminalDisplayLocation(d) &&
-      !isTerminalActivityTimedOut(d, now),
-    ),
+    () =>
+      discharges.filter(
+        (d) =>
+          !isExcluded(d) && isTerminalDisplayLocation(d) && !isTerminalActivityTimedOut(d, now),
+      ),
     [discharges, now],
   );
 
@@ -304,9 +285,7 @@ function TvPage() {
         // Só "paused" de verdade (ainda bloqueado). "completed_with_issues" é o
         // status que o botão "concluir" usa pra resolver sem contar como alta de
         // verdade (ver CompleteButton) — some da lista assim que resolvido.
-        (d) =>
-          isTerminal(d) &&
-          (d.status === "paused" || d.status === "maintenance"),
+        (d) => isTerminal(d) && (d.status === "paused" || d.status === "maintenance"),
       )
       .sort(
         (a, b) => new Date(b.status_updated_at).getTime() - new Date(a.status_updated_at).getTime(),
@@ -320,9 +299,7 @@ function TvPage() {
   const dismantlesForDisplay = useMemo(
     () =>
       dismantles.map((d) =>
-        dismantleWasSuperseded(d, filtered)
-          ? { ...d, status: "completed" as const }
-          : d,
+        dismantleWasSuperseded(d, filtered) ? { ...d, status: "completed" as const } : d,
       ),
     [dismantles, filtered],
   );
@@ -395,7 +372,7 @@ function TvPage() {
 
   const staffMap = useMemo(() => new Map(staff.map((s) => [s.id, s])), [staff]);
   const selectedCurrentDischarge = selectedDischarge
-    ? discharges.find((d) => d.id === selectedDischarge.id) ?? selectedDischarge
+    ? (discharges.find((d) => d.id === selectedDischarge.id) ?? selectedDischarge)
     : null;
 
   // Memória operacional local da TV: permite detectar acúmulo de fila mesmo após
@@ -416,7 +393,8 @@ function TvPage() {
     setQueueHistory((prev) => {
       const nowPoint = Date.now();
       const last = prev[prev.length - 1];
-      if (last && nowPoint - last.t < 2 * 60 * 1000 && last.count === pausedBeds.length) return prev;
+      if (last && nowPoint - last.t < 2 * 60 * 1000 && last.count === pausedBeds.length)
+        return prev;
       const next = [...prev, { t: nowPoint, count: pausedBeds.length }].filter(
         (p) => nowPoint - p.t < 2 * 60 * 60 * 1000,
       );
@@ -433,7 +411,9 @@ function TvPage() {
     return base ? pausedBeds.length - base.count : 0;
   }, [queueHistory, pausedBeds.length, now]);
 
-  const oldestPausedMin = pausedBeds.length ? elapsedMinutes(pausedBeds[0].status_updated_at, now) : 0;
+  const oldestPausedMin = pausedBeds.length
+    ? elapsedMinutes(pausedBeds[0].status_updated_at, now)
+    : 0;
 
   const criticalBlock = useMemo(() => {
     const stats = new Map<string, { count: number; oldest: number }>();
@@ -457,24 +437,6 @@ function TvPage() {
         ? "attention"
         : "normal";
 
-  const operationAttention = useMemo(() => {
-    const items: string[] = [];
-    if (pausedBeds[0]) {
-      items.push(`${pausedBeds[0].bed_number} é a alta parada mais antiga (${oldestPausedMin} min)`);
-    }
-    if (criticalBlock && criticalBlock.count >= 2) {
-      items.push(`Bloco ${criticalBlock.block} concentra ${criticalBlock.count} altas paradas`);
-    }
-    if (queueDelta15 >= 2) {
-      items.push(`Fila cresceu +${queueDelta15} nos últimos 15 min`);
-    }
-    if (completedIssues.length > 0) {
-      items.push(`${completedIssues.length} leito(s) pausado(s) aguardando resolução`);
-    }
-    if (!items.length) items.push("Sem exceções relevantes neste momento");
-    return items.slice(0, 3);
-  }, [pausedBeds, oldestPausedMin, criticalBlock, queueDelta15, completedIssues.length]);
-
   useEffect(() => {
     if (operationState !== "critical") return;
     const key = `${pausedBeds.length}|${criticalBlock?.block ?? "-"}|${queueDelta15}`;
@@ -489,46 +451,7 @@ function TvPage() {
     );
   }, [operationState, pausedBeds.length, criticalBlock, queueDelta15]);
 
-  // --- Extras (desktop/TV) ---
-
-  // 1) Tendência: guarda um retrato dos números a cada ~5min, pra comparar com
-  // "há 1 hora" e mostrar seta de subida/descida nos KPIs.
-  type Snapshot = {
-    t: number;
-    inFlight: number;
-    enRoute: number;
-    paused: number;
-    completedIssues: number;
-  };
-  const historyRef = useRef<Snapshot[]>([]);
-  useEffect(() => {
-    const t = Date.now();
-    const last = historyRef.current[historyRef.current.length - 1];
-    if (!last || t - last.t > 5 * 60 * 1000) {
-      historyRef.current.push({
-        t,
-        inFlight: inFlightBeds.length,
-        enRoute: enRoute.length,
-        paused: pausedBeds.length,
-        completedIssues: completedIssues.length,
-      });
-      if (historyRef.current.length > 30) historyRef.current.shift();
-    }
-  }, [inFlightBeds.length, enRoute.length, pausedBeds.length, completedIssues.length]);
-
-  function trendFor(key: keyof Omit<Snapshot, "t">, currentValue: number): number | null {
-    const hist = historyRef.current;
-    if (hist.length === 0) return null;
-    const target = Date.now() - 60 * 60 * 1000;
-    let closest = hist[0];
-    for (const s of hist) {
-      if (Math.abs(s.t - target) < Math.abs(closest.t - target)) closest = s;
-    }
-    if (Math.abs(closest.t - target) > 20 * 60 * 1000) return null; // sem ponto de comparação confiável ainda
-    return currentValue - closest[key];
-  }
-
-  // 2) Pior caso: o leito esperando há mais tempo, em qualquer categoria ativa —
+  // Pior caso: o leito esperando há mais tempo, em qualquer categoria ativa —
   // recebe um destaque visual extra pra chamar atenção pro caso mais crítico.
   const worstCase = useMemo(() => {
     const all = [...inFlight, ...enRoute, ...paused, ...completedIssues].filter(isCuidadoUnit);
@@ -540,27 +463,6 @@ function TvPage() {
     );
   }, [inFlight, enRoute, paused, completedIssues]);
 
-  // O painel não possui o histórico completo A Caminho → início depois que o status muda.
-  // Por isso, mostramos somente a idade média dos leitos que estão A Caminho agora.
-  const avgEnRouteAge = useMemo(() => {
-    if (!enRoute.length) return null;
-    const sum = enRoute.reduce(
-      (acc, d) => acc + elapsedMinutes(d.status_updated_at, now),
-      0,
-    );
-    return Math.round(sum / enRoute.length);
-  }, [enRoute, now]);
-
-  const avgExecution = useMemo(() => {
-    if (!inFlightBeds.length) return null;
-    const sum = inFlightBeds.reduce((acc, d) => acc + elapsedMinutes(d.status_updated_at, now), 0);
-    return Math.round(sum / inFlightBeds.length);
-  }, [inFlightBeds, now]);
-
-  // 4) Resumo do turno: quantas altas foram concluídas desde o início do turno em
-  // curso (manhã/tarde/noite — ver turnoAtualBRT), separadas por bloco (D/E e B/C).
-  // Fonte única: discharges.completed_at, direto do banco — nunca depende de um
-  // "limpar" local, pra ser sempre 100% fiel ao que realmente aconteceu.
   const turnoAtual = useMemo(() => turnoAtualBRT(now), [now]);
   useEffect(() => {
     const previous = prevTurnoStartRef.current;
@@ -570,28 +472,16 @@ function TvPage() {
     prevTurnoStartRef.current = turnoAtual.startMs;
   }, [turnoAtual.startMs]);
 
-  const concluidasHojePorBloco = useMemo(() => {
-    const done = discharges.filter(
-      (d) =>
-        !isExcluded(d) &&
-        isTerminalDisplayLocation(d) &&
-        isTerminal(d) &&
-        d.status === "completed" &&
-        !!d.completed_at &&
-        new Date(d.completed_at).getTime() >= turnoAtual.startMs,
-    );
-
-    let de = 0;
-    let bc = 0;
-    for (const d of done) {
-      const m = (d.unit || "").toUpperCase().match(/BLOCO\s+([A-Z])/);
-      const block = m?.[1];
-      if (block === "D" || block === "E") de++;
-      else if (block === "B" || block === "C") bc++;
-    }
-    return { total: done.length, de, bc };
-  }, [discharges, turnoAtual]);
-  const concluidasHoje = concluidasHojePorBloco.total;
+  const dirtyMinutes = useMemo(
+    () =>
+      averageDirtyVacancyMinutes(
+        discharges.filter((d) => !isExcluded(d)),
+        turnoAtual.startMs,
+        now,
+      ),
+    [discharges, turnoAtual.startMs, now],
+  );
+  const period = TURNO_LABEL[turnoAtual.label] + " (Brasília)";
 
   const recentCompleted = useMemo(() => {
     const latestByBed = new Map<string, Discharge>();
@@ -604,10 +494,7 @@ function TvPage() {
           new Date(d.completed_at).getTime() >= turnoAtual.startMs &&
           (isLastCompletedSnapshot(d) || (isTerminalBox(d) && d.status === "completed")),
       )
-      .sort(
-        (a, b) =>
-          new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime(),
-      );
+      .sort((a, b) => new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime());
 
     for (const d of candidates) {
       const key = operationalBedKey(d.unit || "", d.bed_number || "");
@@ -615,37 +502,6 @@ function TvPage() {
     }
     return Array.from(latestByBed.values());
   }, [discharges, turnoAtual.startMs]);
-
-  const recentCompletionVersionRef = useRef<Map<string, number>>(new Map());
-  const previousCompletionAtRef = useRef<Map<string, string>>(new Map());
-  const recentCompletionInitializedRef = useRef(false);
-  const [, forceRecentCompletionRerender] = useState(0);
-  useEffect(() => {
-    let changed = false;
-    const next = new Map<string, string>();
-    for (const d of recentCompleted) {
-      const key = operationalBedKey(d.unit || "", d.bed_number || "");
-      const completedAt = d.completed_at ?? "";
-      next.set(key, completedAt);
-      const before = previousCompletionAtRef.current.get(key);
-      if (
-        recentCompletionInitializedRef.current &&
-        completedAt &&
-        before !== completedAt
-      ) {
-        recentCompletionVersionRef.current.set(
-          key,
-          (recentCompletionVersionRef.current.get(key) ?? 0) + 1,
-        );
-        changed = true;
-      }
-    }
-    previousCompletionAtRef.current = next;
-    recentCompletionInitializedRef.current = true;
-    if (changed) forceRecentCompletionRerender((v) => v + 1);
-  }, [recentCompleted]);
-
-  const recentCompletionVersions = recentCompletionVersionRef.current;
 
   const emExecucaoPorBloco = useMemo(() => {
     let de = 0;
@@ -662,11 +518,10 @@ function TvPage() {
     return { de, b, c, outros };
   }, [inFlight]);
 
-  // 5) Horário noturno (22h-6h, Brasília) — escurece um pouco a tela pra cansar
+  // Horário noturno (22h-6h, Brasília) — escurece um pouco a tela pra cansar
   // menos a vista/o painel de madrugada.
   const horaBRT = new Date(now - 3 * 60 * 60 * 1000).getUTCHours();
   const isNoturno = horaBRT >= 22 || horaBRT < 6;
-
 
   const filtros = isNoturno ? "brightness(0.88)" : undefined;
 
@@ -692,7 +547,10 @@ function TvPage() {
             Painel de Higienização Terminal
           </h1>
           <PanelNav />
-          <a href="/control" className="inline-flex min-h-9 items-center rounded-md border border-white/20 px-2 text-[11px] text-white/75 sm:text-xs">
+          <a
+            href="/control"
+            className="inline-flex min-h-9 items-center rounded-md border border-white/20 px-2 text-[11px] text-white/75 sm:text-xs"
+          >
             Acesso do operador
           </a>
         </div>
@@ -708,24 +566,23 @@ function TvPage() {
             title={syncNotice.detail}
             aria-live="polite"
           >
-            <span className={`h-2 w-2 shrink-0 rounded-full ${
-              syncNotice.tone === "healthy"
-                ? "tv-live-dot bg-red-500"
-                : syncNotice.tone === "checking"
-                  ? "bg-white/40"
-                  : "bg-amber-400"
-            }`} aria-hidden="true" />
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                syncNotice.tone === "healthy"
+                  ? "tv-live-dot bg-red-500"
+                  : syncNotice.tone === "checking"
+                    ? "bg-white/40"
+                    : "bg-amber-400"
+              }`}
+              aria-hidden="true"
+            />
             <span className="min-w-0 break-words">{syncNotice.label}</span>
           </span>
           <span
             key={syncPulseVersion}
             className={syncPulseVersion > 0 ? "tv-sync-pulse max-w-full" : "max-w-full"}
           >
-            <SyncCounter
-              cadenceSeconds={60}
-              cadenceLabel="atualiza a cada 1min"
-              alignToClock
-            />
+            <SyncCounter cadenceSeconds={60} cadenceLabel="atualiza a cada 1min" alignToClock />
           </span>
           <span className="font-mono text-lg tabular-nums sm:text-xl lg:text-3xl">{clock}</span>
         </div>
@@ -736,148 +593,37 @@ function TvPage() {
         </p>
       )}
 
-      <div className="min-w-0 max-w-full flex-none overflow-hidden px-4 pt-2.5 lg:px-6">
-        <div className="grid min-w-0 max-w-full gap-2 lg:grid-cols-2">
-          <div
-            key={operationState}
-            data-operation-state={operationState}
-            className={`qh-operation tv-operation-state-change min-w-0 overflow-hidden rounded-xl border px-3 py-2.5 ${
-              operationState === "critical"
-                ? "border-red-400/35 bg-red-400/[0.08]"
-                : operationState === "attention"
-                  ? "border-amber-400/30 bg-amber-400/[0.07]"
-                  : "border-emerald-400/20 bg-emerald-400/[0.045]"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                {operationState === "normal" ? (
-                  <Activity className="h-4 w-4 shrink-0 text-emerald-300" />
-                ) : (
-                  <AlertTriangle
-                    className={`h-4 w-4 shrink-0 ${operationState === "critical" ? "text-red-300" : "text-amber-300"}`}
-                  />
-                )}
-                <div className="min-w-0">
-                  <div className="text-xs normal-case tracking-normal text-white/40">
-                    Situação da operação
-                  </div>
-                  <div className="text-sm font-bold normal-case">
-                    {operationState === "critical"
-                      ? "Crítica"
-                      : operationState === "attention"
-                        ? "Atenção"
-                        : "Normal"}
-                  </div>
-                </div>
-              </div>
-              <span className="shrink-0 text-xs text-white/45 lg:text-xs">
-                Fila 15m:{" "}
-                <strong className={queueDelta15 > 0 ? "text-amber-200" : "text-white/75"}>
-                  {queueDelta15 > 0 ? `+${queueDelta15}` : queueDelta15}
-                </strong>
-              </span>
-            </div>
-            <div className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-white/60 lg:text-xs">
-              {operationAttention.slice(0, 2).map((item) => (
-                <span key={item} className="truncate">
-                  • {item}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="qh-recent min-w-0 max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-emerald-400/[0.035] px-3 py-2.5">
-            <div className="flex items-center gap-2">
-              <CircleCheck className="h-4 w-4 shrink-0 text-emerald-300" />
-              <div className="text-xs font-semibold normal-case tracking-normal text-white/45">
-                Finalizados recentes
-              </div>
-            </div>
-            {recentCompleted.length ? (
-              <HorizontalAutoScroll resetKey={String(turnoAtual.startMs)}>
-                <div className="mt-2 flex min-w-max gap-1.5 pr-3">
-                  {recentCompleted.map((d) => {
-                    const recentKey = operationalBedKey(d.unit || "", d.bed_number || "");
-                    const recentVersion = recentCompletionVersions.get(recentKey) ?? 0;
-                    return (
-                    <div
-                      key={`${d.id}-recent-v${recentVersion}`}
-                      className={`qh-recent-item flex min-w-[112px] shrink-0 items-center justify-between gap-1.5 rounded-lg border border-emerald-300/15 bg-black/10 px-2 py-1.5 sm:min-w-[126px] sm:gap-2 ${
-                        recentVersion > 0 ? "tv-recent-completed-in" : ""
-                      }`}
-                    >
-                      <span className="truncate text-xs font-semibold text-white/75 lg:text-xs">
-                        {d.bed_number}
-                      </span>
-                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-emerald-200 lg:text-xs">
-                        {formatClockTime(d.completed_at!)}
-                      </span>
-                    </div>
-                    );
-                  })}
-                </div>
-              </HorizontalAutoScroll>
-            ) : (
-              <div className="mt-2 text-xs text-white/35 lg:text-xs">
-                Nenhuma higiene finalizada neste turno.
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-
-
-      <div className="flex-none grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 lg:gap-3 px-4 lg:px-6 py-2.5 lg:py-3">
-        <KpiCard
-          label="Em Limpeza"
-          value={inFlightBeds.length}
-          accent="oklch(0.75 0.22 155)"
-          trend={trendFor("inFlight", inFlightBeds.length)}
-        />
-        <KpiCard
-          label="A Caminho"
-          value={enRoute.length}
-          accent="oklch(0.74 0.18 230)"
-          trend={trendFor("enRoute", enRoute.length)}
-        />
-        <KpiCard
-          label="Altas Paradas"
-          value={pausedBeds.length}
-          accent="oklch(0.78 0.2 60)"
-          trend={trendFor("paused", pausedBeds.length)}
-          higherIsBad
-        />
+      <div className="terminal-kpis flex-none grid gap-2 lg:gap-3 px-4 lg:px-6 py-2.5 lg:py-3">
+        <KpiCard label="Em Limpeza" value={inFlightBeds.length} accent="oklch(0.75 0.22 155)" />
+        <KpiCard label="A Caminho" value={enRoute.length} accent="oklch(0.74 0.18 230)" />
+        <KpiCard label="Altas Paradas" value={pausedBeds.length} accent="oklch(0.78 0.2 60)" />
         <KpiCard
           label="Leitos Pausados"
           value={completedIssues.length}
           accent="oklch(0.72 0.23 25)"
-          trend={trendFor("completedIssues", completedIssues.length)}
-          higherIsBad
         />
         <KpiCard
-          label="A Caminho · média agora"
-          value={avgEnRouteAge ?? 0}
-          display={avgEnRouteAge == null ? "—" : `${avgEnRouteAge}m`}
-          accent="var(--qh-border)"
-        />
-        <KpiCard
-          label="Em execução · média agora"
-          value={avgExecution ?? 0}
-          display={avgExecution == null ? "—" : `${avgExecution}m`}
+          label="Média de vago sujo"
+          value={dirtyMinutes === null ? "—" : formatDurationMinutes(dirtyMinutes)}
+          description={`Da saída no Listo ao início da higiene. Último ciclo disponível por leito, sem boxes. Inícios no ${period}.`}
           accent="var(--qh-border)"
         />
       </div>
 
       <div
         className="terminal-operations-grid flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 px-4 lg:px-6 pb-4"
-        style={{
-          "--paused-row-size": pausedExpanded ? "clamp(12rem, 28vh, 20rem)" : "3.5rem",
-          "--terminal-cards-height": pausedExpanded ? "clamp(22rem, 60dvh, 32.5rem)" : "clamp(28rem, 76dvh, 42rem)",
-        } as React.CSSProperties}
+        style={
+          {
+            "--paused-row-size": pausedExpanded ? "clamp(12rem, 28vh, 20rem)" : "3.5rem",
+            "--terminal-cards-height": pausedExpanded
+              ? "clamp(22rem, 60dvh, 32.5rem)"
+              : "max(30rem, 83dvh)",
+          } as React.CSSProperties
+        }
       >
         <TerminalBedsPanel
+          completed={recentCompleted}
+          period={period}
           inFlight={inFlight}
           enRoute={enRoute}
           paused={paused}
@@ -893,8 +639,8 @@ function TvPage() {
           }}
           className={
             paused.length >= 4
-              ? "order-2 lg:order-none lg:col-start-1 lg:col-span-9 lg:row-start-1"
-              : "order-2 lg:order-none lg:col-start-1 lg:col-span-8 lg:row-start-1"
+              ? "order-1 lg:order-none lg:col-start-1 lg:col-span-9 lg:row-start-1"
+              : "order-1 lg:order-none lg:col-start-1 lg:col-span-8 lg:row-start-1"
           }
         />
         <PausedBedsSection
@@ -902,9 +648,11 @@ function TvPage() {
           nowMs={now}
           expanded={pausedExpanded}
           onExpandedChange={setPausedExpanded}
-          className={paused.length >= 4
-            ? "order-6 lg:order-none lg:col-start-1 lg:col-span-9 lg:row-start-2"
-            : "order-6 lg:order-none lg:col-start-1 lg:col-span-8 lg:row-start-2"}
+          className={
+            paused.length >= 4
+              ? "order-6 lg:order-none lg:col-start-1 lg:col-span-9 lg:row-start-2"
+              : "order-6 lg:order-none lg:col-start-1 lg:col-span-8 lg:row-start-2"
+          }
         >
           <BedsPanel
             title="Leitos Pausados"
@@ -929,36 +677,12 @@ function TvPage() {
           emExecucaoPorBloco={emExecucaoPorBloco}
           className={
             paused.length >= 4
-              ? "order-1 lg:order-none lg:col-start-10 lg:col-span-3 lg:row-start-1 lg:row-span-2"
-              : "order-1 lg:order-none lg:col-start-9 lg:col-span-4 lg:row-start-1 lg:row-span-2"
+              ? "order-2 lg:order-none lg:col-start-10 lg:col-span-3 lg:row-start-1 lg:row-span-2"
+              : "order-2 lg:order-none lg:col-start-9 lg:col-span-4 lg:row-start-1 lg:row-span-2"
           }
         />
       </div>
 
-      <div className="hidden lg:flex flex-none items-center justify-center gap-5 px-6 py-1.5 border-t border-white/10 text-xs text-white/40">
-        <span className="inline-flex items-center gap-1.5">
-          <BadgeCheck className="h-3.5 w-3.5 text-[oklch(0.72_0.16_150)]" />
-          {TURNO_LABEL[turnoAtual.label]}:{" "}
-          <span className="text-white/70 font-semibold">{concluidasHoje}</span> altas concluídas
-        </span>
-        <span className="text-white/20">·</span>
-        <span>
-          Bloco D/E:{" "}
-          <span className="text-white/70 font-semibold">{concluidasHojePorBloco.de}</span>
-        </span>
-        <span className="text-white/20">·</span>
-        <span>
-          Bloco B/C:{" "}
-          <span className="text-white/70 font-semibold">{concluidasHojePorBloco.bc}</span>
-        </span>
-        <span className="text-white/20">·</span>
-        <span>
-          Tempo médio em execução agora:{" "}
-          <span className="text-white/70 font-semibold">
-            {avgExecution == null ? "—" : `${avgExecution}m`}
-          </span>
-        </span>
-      </div>
       {selectedCurrentDischarge && (
         <DischargeTimelineModal
           discharge={selectedCurrentDischarge}
@@ -979,92 +703,6 @@ function TvPage() {
   );
 }
 
-function HorizontalAutoScroll({
-  children,
-  resetKey,
-}: {
-  children: ReactNode;
-  resetKey: string;
-}) {
-  const [ref, setRef] = useState<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!ref) return;
-    ref.scrollLeft = 0;
-
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
-
-    const USER_PAUSE_MS = 15_000;
-    let raf = 0;
-    let direction = 1;
-    let edgePause = 110;
-    let pausedUntil = 0;
-    let pos = 0;
-
-    const pauseForUser = () => {
-      pos = ref.scrollLeft;
-      pausedUntil = Date.now() + USER_PAUSE_MS;
-    };
-
-    ref.addEventListener("wheel", pauseForUser, { passive: true });
-    ref.addEventListener("touchstart", pauseForUser, { passive: true });
-    ref.addEventListener("touchmove", pauseForUser, { passive: true });
-    ref.addEventListener("pointerdown", pauseForUser, { passive: true });
-    ref.addEventListener("focusin", pauseForUser);
-    ref.addEventListener("keydown", pauseForUser);
-
-    const step = () => {
-      const max = Math.max(0, ref.scrollWidth - ref.clientWidth);
-      if (max > 4) {
-        if (Date.now() < pausedUntil) {
-          pos = ref.scrollLeft;
-        } else if (edgePause > 0) {
-          edgePause -= 1;
-        } else {
-          const distanceToEdge = Math.min(pos, max - pos);
-          const easing = Math.max(0.35, Math.min(1, distanceToEdge / 90));
-          pos += direction * 0.46 * easing;
-          if (pos >= max) {
-            pos = max;
-            direction = -1;
-            edgePause = 110;
-          } else if (pos <= 0) {
-            pos = 0;
-            direction = 1;
-            edgePause = 110;
-          }
-          ref.scrollLeft = Math.floor(pos);
-        }
-      } else {
-        pos = 0;
-        ref.scrollLeft = 0;
-      }
-      raf = requestAnimationFrame(step);
-    };
-
-    raf = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(raf);
-      ref.removeEventListener("wheel", pauseForUser);
-      ref.removeEventListener("touchstart", pauseForUser);
-      ref.removeEventListener("touchmove", pauseForUser);
-      ref.removeEventListener("pointerdown", pauseForUser);
-      ref.removeEventListener("focusin", pauseForUser);
-      ref.removeEventListener("keydown", pauseForUser);
-    };
-  }, [ref, resetKey]);
-
-  return (
-    <div
-      ref={setRef}
-      className="scrollbar-hidden w-full max-w-full overflow-x-auto overscroll-contain"
-    >
-      {children}
-    </div>
-  );
-}
-
 function useClock() {
   const [t, setT] = useState<string>("");
   useEffect(() => {
@@ -1080,26 +718,17 @@ function useClock() {
 function KpiCard({
   label,
   value,
-  display,
   accent,
-  trend,
-  higherIsBad,
+  description,
 }: {
   label: string;
-  value: number;
-  display?: string;
+  value: number | string;
+  description?: string;
   accent: string;
-  trend?: number | null;
-  higherIsBad?: boolean;
 }) {
-  const trendColor =
-    trend == null || trend === 0
-      ? "rgba(255,255,255,0.35)"
-      : trend > 0 === !!higherIsBad
-        ? "oklch(0.7 0.19 25)" // piorou
-        : "oklch(0.72 0.17 155)"; // melhorou
   return (
     <div
+      title={description}
       className="panel-kpi-card flex flex-col gap-0.5 rounded-xl border px-2.5 py-2 sm:px-3 lg:flex-row lg:items-center lg:justify-between lg:gap-0 lg:px-4"
       style={{
         ["--panel-accent" as string]: accent,
@@ -1113,22 +742,13 @@ function KpiCard({
       </div>
       <div className="flex items-baseline gap-1.5">
         <div
-          key={display ?? value}
+          key={value}
           className="tv-kpi-value-change text-xl tabular-nums leading-none sm:text-2xl lg:text-4xl"
           style={{ color: "var(--qh-text)" }}
         >
-          {display ?? value}
+          {value}
         </div>
-        {trend != null && trend !== 0 && (
-          <span
-            className="text-xs font-mono"
-            style={{ color: trendColor }}
-            title="Comparado a 1h atrás"
-          >
-            {trend > 0 ? "▲" : "▼"}
-            {Math.abs(trend)}
-          </span>
-        )}
+        {description && <span className="sr-only">{description}</span>}
       </div>
     </div>
   );
@@ -1196,12 +816,12 @@ function findDismantleForTerminal(
     .sort((a, b) => b.startedMs - a.startedMs);
 
   const latest = candidates[0];
-  return latest
-    ? { row: latest.row, startedAt: latest.startedAt, active: latest.active }
-    : null;
+  return latest ? { row: latest.row, startedAt: latest.startedAt, active: latest.active } : null;
 }
 
 function TerminalBedsPanel({
+  completed,
+  period,
   inFlight,
   enRoute,
   paused,
@@ -1214,6 +834,8 @@ function TerminalBedsPanel({
   onSelect,
   className,
 }: {
+  completed: Discharge[];
+  period: string;
   inFlight: Discharge[];
   enRoute: Discharge[];
   paused: Discharge[];
@@ -1226,6 +848,9 @@ function TerminalBedsPanel({
   onSelect?: (discharge: Discharge, originRect: DOMRect) => void;
   className?: string;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [consulting, setConsulting] = useState(false);
   const KIND_ORDER = { parada: 0, desmontagem: 1, caminho: 2, execucao: 3 } as const;
   const KIND_COLOR = {
     parada: "oklch(0.78 0.2 60)", // laranja — padrão já usado pra alta parada
@@ -1239,8 +864,7 @@ function TerminalBedsPanel({
     caminho: "A Caminho",
     execucao: "Em Execução",
   } as const;
-  // Em execução que estourou a meta: vermelho, sem chamar mais atenção que isso
-  // (sem piscar, sem selo extra) — só a cor muda e o rótulo vira "Estourado".
+  // A partir da meta, somente a barra muda de cor.
   const OVERDUE_COLOR = "oklch(0.68 0.19 25)";
 
   const terminalCards = [
@@ -1282,7 +906,9 @@ function TerminalBedsPanel({
   // Não mede nem anima a cada tick do relógio, apenas quando a ordem muda.
   const gridRef = useRef<HTMLDivElement>(null);
   const previousPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
-  const layoutSignature = cards.map(({ d, kind }) => (d.external_id || d.id) + ":" + kind).join("|");
+  const layoutSignature = cards
+    .map(({ d, kind }) => (d.external_id || d.id) + ":" + kind)
+    .join("|");
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
@@ -1314,13 +940,84 @@ function TerminalBedsPanel({
     <section
       className={`terminal-bed-cards h-[520px] lg:h-full panel-surface rounded-xl border overflow-hidden flex flex-col lg:min-h-0 ${className ?? ""}`}
     >
-      <div className="flex-none px-4 py-2 border-b border-white/10">
-        <div className="flex items-baseline gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-bold sm:text-base">
+      <div className="flex-none px-3 py-2 border-b border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 className="flex items-center gap-2">
             <BrushCleaning className="w-4 h-4 text-white/60" />
             Leitos em Higienização
           </h2>
+          <button
+            ref={trigger}
+            type="button"
+            aria-haspopup="dialog"
+            className="terminal-query"
+            onClick={() => {
+              dialog.current?.showModal();
+              setConsulting(true);
+            }}
+          >
+            Finalizados · {completed.length}
+          </button>
         </div>
+        <dialog
+          ref={dialog}
+          className="terminal-completions"
+          aria-labelledby="completed-title"
+          aria-describedby="completed-period"
+          onKeyDown={(event) => {
+            if (event.key !== "Tab") return;
+            const close = event.currentTarget.querySelector("button");
+            const list = event.currentTarget.querySelector<HTMLElement>('[role="region"]');
+            if (!close || !list) return;
+            event.preventDefault();
+            (document.activeElement === close ? list : close).focus({ preventScroll: true });
+          }}
+          onClose={() => {
+            setConsulting(false);
+            trigger.current?.focus({ preventScroll: true });
+          }}
+        >
+          <header className="flex items-start justify-between gap-2 p-4">
+            <div>
+              <h2 id="completed-title">Finalizados recentes</h2>
+              <p id="completed-period" className="text-sm text-white/70">
+                {period} · Última conclusão disponível por leito ou box.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Fechar finalizados"
+              className="terminal-query"
+              onClick={() => dialog.current?.close()}
+            >
+              <X size={18} />
+            </button>
+          </header>
+          {consulting && (
+            <div
+              className="overflow-y-auto overscroll-contain px-4 pb-3"
+              tabIndex={0}
+              role="region"
+              aria-label="Conclusões em ordem da mais recente para a mais antiga"
+            >
+              {completed.length === 0 ? (
+                <p>Nenhuma conclusão disponível neste turno.</p>
+              ) : (
+                <ul>
+                  {completed.map((row) => (
+                    <li key={row.id}>
+                      <strong>{row.bed_number}</strong>
+                      <time dateTime={row.completed_at!}>{formatClockTime(row.completed_at!)}</time>
+                      <span>
+                        {row.assigned_staff_id && staffMap.get(row.assigned_staff_id)?.name}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </dialog>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-1.5">
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs lg:text-xs font-medium text-white/55">
             <span className="inline-flex items-center gap-1.5">
@@ -1336,12 +1033,11 @@ function TerminalBedsPanel({
               Alta parada
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR.desmontagem }} />
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: KIND_COLOR.desmontagem }}
+              />
               Em desmontagem
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: OVERDUE_COLOR }} />
-              Estourado
             </span>
           </div>
           {/* Altas paradas por bloco — sempre visível, mobile incluso. */}
@@ -1369,7 +1065,8 @@ function TerminalBedsPanel({
                 }}
               >
                 <span className="font-semibold normal-case tracking-normal text-white/60">
-                  <span className="hidden sm:inline">Bloco </span>{label}
+                  <span className="hidden sm:inline">Bloco </span>
+                  {label}
                 </span>
                 <span
                   className="font-bold tabular-nums"
@@ -1386,8 +1083,11 @@ function TerminalBedsPanel({
         {cards.length === 0 ? (
           <div className="p-4 text-center text-white/40 text-sm">Nenhum leito em higienização.</div>
         ) : (
-          <AutoScroll>
-            <div ref={gridRef} className="qh-bed-grid relative grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 sm:p-3 lg:grid-cols-4 xl:grid-cols-5">
+          <AutoScroll paused={consulting}>
+            <div
+              ref={gridRef}
+              className="qh-bed-grid relative grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 sm:p-3 lg:grid-cols-4 xl:grid-cols-5"
+            >
               {cards.map(({ d, kind }) => {
                 const name = d.assigned_staff_id ? staffMap.get(d.assigned_staff_id)?.name : null;
                 const version = flashVersions?.get(d.external_id ?? "") ?? 0;
@@ -1406,17 +1106,17 @@ function TerminalBedsPanel({
                 // A desmontagem ativa pode substituir visualmente Alta Parada/A Caminho,
                 // mas nunca uma Limpeza Terminal que já entrou em execução.
                 const isDismantling = kind !== "execucao" && dismantle?.active === true;
-                const dismantleName = isDismantling && dismantle.row.assigned_staff_id
-                  ? staffMap.get(dismantle.row.assigned_staff_id)?.name
-                  : null;
+                const dismantleName =
+                  isDismantling && dismantle.row.assigned_staff_id
+                    ? staffMap.get(dismantle.row.assigned_staff_id)?.name
+                    : null;
                 const displayName = dismantleName ?? name;
-                const base = isDismantling
-                  ? KIND_COLOR.desmontagem
-                  : overtime ? OVERDUE_COLOR : KIND_COLOR[kind];
+                const base = isDismantling ? KIND_COLOR.desmontagem : KIND_COLOR[kind];
                 return (
                   <div
                     key={d.id}
                     data-motion-bed={d.external_id || d.id}
+                    aria-description={overtime ? "Tempo de execução excedido" : undefined}
                     onClick={(event) => onSelect?.(d, event.currentTarget.getBoundingClientRect())}
                     role={onSelect ? "button" : undefined}
                     tabIndex={onSelect ? 0 : undefined}
@@ -1433,7 +1133,7 @@ function TerminalBedsPanel({
                       ["--qh-accent" as string]: base,
                     }}
                   >
-                    {isWorst && (
+                    {isWorst && !overtime && (
                       <span
                         className="panel-critical-badge absolute -right-1 -top-1 rounded-[3px] border px-1 py-px text-[11px] font-semibold normal-case tracking-normal sm:-right-1.5 sm:-top-1.5 sm:text-xs"
                         style={{
@@ -1451,24 +1151,19 @@ function TerminalBedsPanel({
                       </span>
                       {(kind !== "parada" || isDismantling) && (
                         <span className="shrink-0 font-mono text-xs tabular-nums text-white/80 sm:text-sm">
-                          {formatElapsed(isDismantling ? dismantle.startedAt : d.status_updated_at, nowMs)}
+                          {formatElapsed(
+                            isDismantling ? dismantle.startedAt : d.status_updated_at,
+                            nowMs,
+                          )}
                         </span>
                       )}
                     </div>
                     <div className="flex-1 flex flex-col items-center justify-center py-1 text-center min-h-[48px]">
                       {kind === "parada" && !isDismantling ? (
                         <>
-                          <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55 sm:text-xs">
-                            Alta parada há
-                          </span>
-                          <span
-                            className="mt-1 font-mono text-lg font-bold leading-none tabular-nums sm:text-xl lg:text-2xl"
-                            style={{ color: "var(--qh-text)" }}
-                          >
+                          <span className="waiting-label">Alta parada há</span>
+                          <span className="waiting-time">
                             {formatElapsed(d.status_updated_at, nowMs)}
-                          </span>
-                          <span className="mt-1 line-clamp-1 text-[11px] leading-tight text-white/55 sm:text-xs">
-                            {d.unit || "Unidade não informada"}
                           </span>
                         </>
                       ) : (
@@ -1482,38 +1177,23 @@ function TerminalBedsPanel({
                       )}
                     </div>
                     <div className="qh-bed-state flex flex-wrap items-center justify-between gap-1">
-                      <span
-                        key={version}
-                        className={`qh-bed-status inline-block min-w-0 break-words rounded py-px text-[11px] font-semibold normal-case leading-tight tracking-normal sm:text-[11px] lg:text-[11px] ${
-                          version > 0 ? "tv-status-pill-morph" : ""
-                        }`}
-                        style={{ color: `color-mix(in srgb, ${base} 55%, white)` }}
-                      >
-                        {isDismantling ? KIND_LABEL.desmontagem : overtime ? "Estourado" : KIND_LABEL[kind]}
-                      </span>
-                      {isDismantling ? (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/65 sm:text-xs">
-                          Início {formatClockTime(dismantle.startedAt)}
-                        </span>
-                      ) : kind === "execucao" ? (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/55 sm:text-xs">
-                          Início {formatClockTime(d.status_updated_at)}
-                        </span>
-                      ) : dismantle ? (
+                      {(kind !== "parada" || isDismantling) && (
                         <span
-                          className="shrink-0 font-mono text-[11px] tabular-nums sm:text-xs"
-                          style={{
-                            color: dismantle.active
-                              ? KIND_COLOR.desmontagem
-                              : "rgba(255,255,255,0.62)",
-                          }}
+                          key={version}
+                          className={`qh-bed-status ${version > 0 ? "tv-status-pill-morph" : ""}`}
+                          style={{ color: `color-mix(in srgb, ${base} 55%, white)` }}
                         >
-                          {dismantle.active ? "Em desmontagem" : "Desmontado"}{" "}
-                          {formatClockTime(dismantle.startedAt)}
+                          {isDismantling ? KIND_LABEL.desmontagem : KIND_LABEL[kind]}
                         </span>
-                      ) : kind === "parada" ? (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/50 sm:text-xs">
-                          Registro {formatClockTime(d.status_updated_at)}
+                      )}
+                      {dismantle && !isDismantling ? (
+                        <span className="ml-auto">
+                          Desmontado {formatClockTime(dismantle.startedAt)}
+                        </span>
+                      ) : kind === "parada" && !isDismantling ? (
+                        <span className="ml-auto">
+                          Saída{" "}
+                          {d.source_available_at ? formatClockTime(d.source_available_at) : "—"}
                         </span>
                       ) : null}
                     </div>
@@ -1598,19 +1278,18 @@ function BedsPanel({
     <section
       className={`${embedded ? "h-full" : "h-[300px] lg:h-full rounded-xl border"} panel-surface overflow-hidden flex flex-col lg:min-h-0 min-w-0 max-w-full ${className ?? ""}`}
     >
-      {!embedded && <div className="flex-none px-4 py-2 border-b border-white/10">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-base font-bold flex items-center gap-2">
-            {icon}
-            {title}
-          </h2>
-          {!hideCount && <span className="text-xs text-white/50">{rows.length}</span>}
+      {!embedded && (
+        <div className="flex-none px-4 py-2 border-b border-white/10">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-base font-bold flex items-center gap-2">
+              {icon}
+              {title}
+            </h2>
+            {!hideCount && <span className="text-xs text-white/50">{rows.length}</span>}
+          </div>
+          {caption && <div className="hidden lg:block text-xs text-white/30 mt-0.5">{caption}</div>}
         </div>
-        {caption && (
-          <div className="hidden lg:block text-xs text-white/30 mt-0.5">{caption}</div>
-        )}
-      </div>
-      }
+      )}
       <div className="terminal-panel-content flex-1 min-h-0 min-w-0 overflow-hidden">
         {rows.length === 0 ? (
           <div className="p-4 text-center text-white/40 text-sm">{empty}</div>
@@ -1689,9 +1368,7 @@ function BedsPanel({
                 <thead className="panel-paused-table-head sticky top-0 bg-card text-xs normal-case tracking-normal text-white/70">
                   <tr>
                     <th className="w-[18%] px-2 py-1.5 text-left lg:px-3">Leito / Box</th>
-                    <th className="w-[15%] px-2 py-1.5 text-left">
-                      Horário da pausa
-                    </th>
+                    <th className="w-[15%] px-2 py-1.5 text-left">Horário da pausa</th>
                     {showReason ? (
                       <th className="w-[25%] px-2 py-1.5 text-left lg:px-3">Motivo</th>
                     ) : (
@@ -1707,7 +1384,9 @@ function BedsPanel({
                 <tbody>
                   {rows.map((d) => {
                     const overtime = elapsedMinutes(d.status_updated_at, nowMs) >= 60;
-                    const name = d.assigned_staff_id ? staffMap.get(d.assigned_staff_id)?.name : "—";
+                    const name = d.assigned_staff_id
+                      ? staffMap.get(d.assigned_staff_id)?.name
+                      : "—";
                     const version = flashVersions?.get(d.external_id ?? "") ?? 0;
                     const isWorst = !!(worstId && d.id === worstId);
                     return (
@@ -1716,7 +1395,9 @@ function BedsPanel({
                         className={`panel-status-row ${version > 0 ? "flash-row" : ""}`}
                         style={{
                           ["--qh-row-accent" as string]:
-                            overtime && tone === "green" ? "oklch(0.4 0.13 55 / 0.3)" : toneBg[tone],
+                            overtime && tone === "green"
+                              ? "oklch(0.4 0.13 55 / 0.3)"
+                              : toneBg[tone],
                         }}
                       >
                         <td className="truncate border-t border-white/5 px-2 py-1.5 text-[13px] font-bold lg:px-4 lg:text-base">
@@ -1813,7 +1494,13 @@ function ServiceOrderEditor({
       aria-label={`OS do ${discharge.bed_number}`}
       placeholder="Adicionar OS"
       onChange={(event) => setValue(event.target.value)}
-      onBlur={() => { if (cancelNextBlur.current) { cancelNextBlur.current = false; return; } void save(); }}
+      onBlur={() => {
+        if (cancelNextBlur.current) {
+          cancelNextBlur.current = false;
+          return;
+        }
+        void save();
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.currentTarget.blur();
@@ -2027,4 +1714,3 @@ function StatusPill({ kind }: { kind: StaffActivity }) {
     </span>
   );
 }
-
