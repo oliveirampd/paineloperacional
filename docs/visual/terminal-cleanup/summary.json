@@ -1,0 +1,92 @@
+{
+  "reference": "9cb0132d17ddbc4a8e23b962890b13e9e2143464",
+  "fixture": "paused-operations-v2-20261105T184500Z",
+  "viewports": [
+    {
+      "width": 320,
+      "card_width": 135,
+      "first_card_before": 1168,
+      "first_card_after": 933,
+      "height_gain": 0,
+      "complete_cards_before": 0,
+      "complete_cards_after": 0,
+      "min_card_height_delta": -20.5,
+      "max_card_height_delta": 0.0,
+      "all_card_widths_and_styles_equal": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "card_width": 170,
+      "first_card_before": 1062,
+      "first_card_after": 850,
+      "height_gain": 0,
+      "complete_cards_before": 0,
+      "complete_cards_after": 0,
+      "min_card_height_delta": -20.5,
+      "max_card_height_delta": 0.0,
+      "all_card_widths_and_styles_equal": true,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "card_width": 231.33,
+      "first_card_before": 906,
+      "first_card_after": 730,
+      "height_gain": 0,
+      "complete_cards_before": 0,
+      "complete_cards_after": 3,
+      "min_card_height_delta": -1.09,
+      "max_card_height_delta": 0.0,
+      "all_card_widths_and_styles_equal": true,
+      "overflow": false
+    },
+    {
+      "width": 1366,
+      "card_width": 185.5,
+      "first_card_before": 308,
+      "first_card_after": 220,
+      "height_gain": 119,
+      "complete_cards_before": 15,
+      "complete_cards_after": 20,
+      "min_card_height_delta": -18.66,
+      "max_card_height_delta": 0.0,
+      "all_card_widths_and_styles_equal": true,
+      "overflow": false
+    },
+    {
+      "width": 1920,
+      "card_width": 268.59,
+      "first_card_before": 308,
+      "first_card_after": 220,
+      "height_gain": 119,
+      "complete_cards_before": 20,
+      "complete_cards_after": 25,
+      "min_card_height_delta": -1.09,
+      "max_card_height_delta": 0.0,
+      "all_card_widths_and_styles_equal": true,
+      "overflow": false
+    },
+    {
+      "width": 3840,
+      "card_width": 556.59,
+      "first_card_before": 308,
+      "first_card_after": 220,
+      "height_gain": 119,
+      "complete_cards_before": 51,
+      "complete_cards_after": 51,
+      "min_card_height_delta": -1.09,
+      "max_card_height_delta": 0.0,
+      "all_card_widths_and_styles_equal": true,
+      "overflow": false
+    }
+  ],
+  "application_errors": [],
+  "additional_checks": {
+    "pausados": "6 viewports + keyboard, touch, OS write/cancel, refresh, scroll, empty/loading/error, hover tolerance; zero application errors",
+    "diaria": "0 pixels above channel threshold 12 at six widths; 1920 tiny scrollbar pixel difference below threshold",
+    "finalizados": "dialog opens/closes by click, Escape and Playwright touch emulation; focus restored; no extra reads; empty state confirmed",
+    "overdue": "normal green accent, red progress fill, no marker confirmed",
+    "legacy_js_suite": "timeout waiting for fixture in old JS harness; replaced with functioning Python fixture coverage for this scope"
+  }
+}

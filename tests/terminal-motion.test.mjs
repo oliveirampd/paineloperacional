@@ -11,7 +11,9 @@ assert.doesNotMatch(tv, /tv-critical-breathe/);
 assert.doesNotMatch(css, /tv-critical-breathe|@keyframes tv-critical-breathe/);
 assert.match(tv, /const OVERDUE_COLOR =/);
 assert.match(tv, /mais antigo/);
-assert.match(tv, /Estourado/);
+assert.match(tv, /tempo excedido/);
+assert.match(tv, /background: overtime \? OVERDUE_COLOR : base/);
+assert.doesNotMatch(tv, /overtime \? OVERDUE_COLOR : KIND_COLOR/);
 
 // Stable React identity prevents remounts on each status change.
 assert.match(tv, /key=\{d\.id\}\s*data-motion-bed=/);
@@ -25,7 +27,7 @@ assert.match(tv, /prefers-reduced-motion: reduce/);
 
 // A completed bed is handed off to the already existing recent-completion UI.
 assert.doesNotMatch(tv, /completionFx|tv-completion-fx/);
-assert.match(tv, /tv-recent-completed-in/);
+assert.match(tv, /<RecentCompletions rows=\{recentCompleted\}/);
 
 // Keep the manual-scroll pause, with rate-independent motion.
 assert.match(autoScroll, /const USER_PAUSE_MS = 15_000/);
@@ -41,3 +43,4 @@ assert.match(css, /bed-detail-dialog-in/);
 assert.match(css, /prefers-reduced-motion: reduce/);
 
 console.log("terminal motion safeguards passed");
+

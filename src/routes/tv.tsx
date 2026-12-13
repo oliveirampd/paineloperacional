@@ -1,22 +1,20 @@
 import { PausedBedsSection } from "@/components/PausedBedsSection";
-import { isBedForTerminalCounts } from "@/lib/listoCycleTiming";
+import { averageDirtyVacancyMinutes, isBedForTerminalCounts } from "@/lib/listoCycleTiming";
 import {
   isExcludedUnit,
   isTerminalUtiBoxUnit,
   operationalBedKey,
 } from "@/lib/operationalScope";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
    BrushCleaning,
-  CirclePause,
   UsersRound,
   CircleCheck,
-  BadgeCheck,
-   AlertTriangle,
-  Activity,
+  X,
 } from "lucide-react";
 
+import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { resolvePausedDischarge, updateDischargeServiceOrder } from "@/lib/hospital.functions";
 import { PanelNav } from "@/components/PanelNav";
@@ -194,6 +192,7 @@ function TvPage() {
   const syncNotice = describeTerminalSyncNotice(syncHealth, now);
   const clock = useClock();
   const [pausedExpanded, setPausedExpanded] = useState(false);
+  const [finalizedOpen, setFinalizedOpen] = useState(false);
   const [selectedDischarge, setSelectedDischarge] = useState<Discharge | null>(null);
   const [selectedCardRect, setSelectedCardRect] = useState<DOMRect | null>(null);
   const [syncPulseVersion, setSyncPulseVersion] = useState(0);
@@ -398,136 +397,6 @@ function TvPage() {
     ? discharges.find((d) => d.id === selectedDischarge.id) ?? selectedDischarge
     : null;
 
-  // Memória operacional local da TV: permite detectar acúmulo de fila mesmo após
-  // pequenas atualizações do realtime. Não escreve no banco.
-  const [queueHistory, setQueueHistory] = useState<Array<{ t: number; count: number }>>([]);
-  useEffect(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem("tv:bedQueueHistory:v2") || "[]") as Array<{
-        t: number;
-        count: number;
-      }>;
-      setQueueHistory(raw.filter((p) => Date.now() - p.t < 2 * 60 * 60 * 1000));
-    } catch {
-      setQueueHistory([]);
-    }
-  }, []);
-  useEffect(() => {
-    setQueueHistory((prev) => {
-      const nowPoint = Date.now();
-      const last = prev[prev.length - 1];
-      if (last && nowPoint - last.t < 2 * 60 * 1000 && last.count === pausedBeds.length) return prev;
-      const next = [...prev, { t: nowPoint, count: pausedBeds.length }].filter(
-        (p) => nowPoint - p.t < 2 * 60 * 60 * 1000,
-      );
-      localStorage.setItem("tv:bedQueueHistory:v2", JSON.stringify(next));
-      return next;
-    });
-  }, [pausedBeds.length]);
-
-  const queueDelta15 = useMemo(() => {
-    if (!queueHistory.length) return 0;
-    const target = now - 15 * 60 * 1000;
-    const candidates = queueHistory.filter((p) => p.t <= target);
-    const base = candidates[candidates.length - 1];
-    return base ? pausedBeds.length - base.count : 0;
-  }, [queueHistory, pausedBeds.length, now]);
-
-  const oldestPausedMin = pausedBeds.length ? elapsedMinutes(pausedBeds[0].status_updated_at, now) : 0;
-
-  const criticalBlock = useMemo(() => {
-    const stats = new Map<string, { count: number; oldest: number }>();
-    for (const d of pausedBeds) {
-      const block = bedBlock(d) ?? "Outro";
-      const minutes = elapsedMinutes(d.status_updated_at, now);
-      const cur = stats.get(block) ?? { count: 0, oldest: 0 };
-      stats.set(block, { count: cur.count + 1, oldest: Math.max(cur.oldest, minutes) });
-    }
-    return (
-      Array.from(stats.entries())
-        .map(([block, value]) => ({ block, ...value }))
-        .sort((a, b) => b.count - a.count || b.oldest - a.oldest)[0] ?? null
-    );
-  }, [pausedBeds, now]);
-
-  const operationState =
-    pausedBeds.length >= 5 || queueDelta15 >= 3 || oldestPausedMin >= 45
-      ? "critical"
-      : pausedBeds.length >= 2 || queueDelta15 >= 2 || oldestPausedMin >= 25
-        ? "attention"
-        : "normal";
-
-  const operationAttention = useMemo(() => {
-    const items: string[] = [];
-    if (pausedBeds[0]) {
-      items.push(`${pausedBeds[0].bed_number} é a alta parada mais antiga (${oldestPausedMin} min)`);
-    }
-    if (criticalBlock && criticalBlock.count >= 2) {
-      items.push(`Bloco ${criticalBlock.block} concentra ${criticalBlock.count} altas paradas`);
-    }
-    if (queueDelta15 >= 2) {
-      items.push(`Fila cresceu +${queueDelta15} nos últimos 15 min`);
-    }
-    if (completedIssues.length > 0) {
-      items.push(`${completedIssues.length} leito(s) pausado(s) aguardando resolução`);
-    }
-    if (!items.length) items.push("Sem exceções relevantes neste momento");
-    return items.slice(0, 3);
-  }, [pausedBeds, oldestPausedMin, criticalBlock, queueDelta15, completedIssues.length]);
-
-  useEffect(() => {
-    if (operationState !== "critical") return;
-    const key = `${pausedBeds.length}|${criticalBlock?.block ?? "-"}|${queueDelta15}`;
-    const last = localStorage.getItem("tv:bedOperationalAlert:v2");
-    if (last === key) return;
-    localStorage.setItem("tv:bedOperationalAlert:v2", key);
-    toast.warning(
-      criticalBlock
-        ? `Operação crítica: ${pausedBeds.length} altas paradas · Bloco ${criticalBlock.block} concentra ${criticalBlock.count}`
-        : `Operação crítica: ${pausedBeds.length} altas paradas`,
-      { duration: 10000 },
-    );
-  }, [operationState, pausedBeds.length, criticalBlock, queueDelta15]);
-
-  // --- Extras (desktop/TV) ---
-
-  // 1) Tendência: guarda um retrato dos números a cada ~5min, pra comparar com
-  // "há 1 hora" e mostrar seta de subida/descida nos KPIs.
-  type Snapshot = {
-    t: number;
-    inFlight: number;
-    enRoute: number;
-    paused: number;
-    completedIssues: number;
-  };
-  const historyRef = useRef<Snapshot[]>([]);
-  useEffect(() => {
-    const t = Date.now();
-    const last = historyRef.current[historyRef.current.length - 1];
-    if (!last || t - last.t > 5 * 60 * 1000) {
-      historyRef.current.push({
-        t,
-        inFlight: inFlightBeds.length,
-        enRoute: enRoute.length,
-        paused: pausedBeds.length,
-        completedIssues: completedIssues.length,
-      });
-      if (historyRef.current.length > 30) historyRef.current.shift();
-    }
-  }, [inFlightBeds.length, enRoute.length, pausedBeds.length, completedIssues.length]);
-
-  function trendFor(key: keyof Omit<Snapshot, "t">, currentValue: number): number | null {
-    const hist = historyRef.current;
-    if (hist.length === 0) return null;
-    const target = Date.now() - 60 * 60 * 1000;
-    let closest = hist[0];
-    for (const s of hist) {
-      if (Math.abs(s.t - target) < Math.abs(closest.t - target)) closest = s;
-    }
-    if (Math.abs(closest.t - target) > 20 * 60 * 1000) return null; // sem ponto de comparação confiável ainda
-    return currentValue - closest[key];
-  }
-
   // 2) Pior caso: o leito esperando há mais tempo, em qualquer categoria ativa —
   // recebe um destaque visual extra pra chamar atenção pro caso mais crítico.
   const worstCase = useMemo(() => {
@@ -540,27 +409,6 @@ function TvPage() {
     );
   }, [inFlight, enRoute, paused, completedIssues]);
 
-  // O painel não possui o histórico completo A Caminho → início depois que o status muda.
-  // Por isso, mostramos somente a idade média dos leitos que estão A Caminho agora.
-  const avgEnRouteAge = useMemo(() => {
-    if (!enRoute.length) return null;
-    const sum = enRoute.reduce(
-      (acc, d) => acc + elapsedMinutes(d.status_updated_at, now),
-      0,
-    );
-    return Math.round(sum / enRoute.length);
-  }, [enRoute, now]);
-
-  const avgExecution = useMemo(() => {
-    if (!inFlightBeds.length) return null;
-    const sum = inFlightBeds.reduce((acc, d) => acc + elapsedMinutes(d.status_updated_at, now), 0);
-    return Math.round(sum / inFlightBeds.length);
-  }, [inFlightBeds, now]);
-
-  // 4) Resumo do turno: quantas altas foram concluídas desde o início do turno em
-  // curso (manhã/tarde/noite — ver turnoAtualBRT), separadas por bloco (D/E e B/C).
-  // Fonte única: discharges.completed_at, direto do banco — nunca depende de um
-  // "limpar" local, pra ser sempre 100% fiel ao que realmente aconteceu.
   const turnoAtual = useMemo(() => turnoAtualBRT(now), [now]);
   useEffect(() => {
     const previous = prevTurnoStartRef.current;
@@ -570,28 +418,10 @@ function TvPage() {
     prevTurnoStartRef.current = turnoAtual.startMs;
   }, [turnoAtual.startMs]);
 
-  const concluidasHojePorBloco = useMemo(() => {
-    const done = discharges.filter(
-      (d) =>
-        !isExcluded(d) &&
-        isTerminalDisplayLocation(d) &&
-        isTerminal(d) &&
-        d.status === "completed" &&
-        !!d.completed_at &&
-        new Date(d.completed_at).getTime() >= turnoAtual.startMs,
-    );
-
-    let de = 0;
-    let bc = 0;
-    for (const d of done) {
-      const m = (d.unit || "").toUpperCase().match(/BLOCO\s+([A-Z])/);
-      const block = m?.[1];
-      if (block === "D" || block === "E") de++;
-      else if (block === "B" || block === "C") bc++;
-    }
-    return { total: done.length, de, bc };
-  }, [discharges, turnoAtual]);
-  const concluidasHoje = concluidasHojePorBloco.total;
+  const avgDirtyVacancy = useMemo(() => averageDirtyVacancyMinutes(
+    discharges.filter((d) => !isExcluded(d) && isTerminalDisplayLocation(d)),
+    turnoAtual.startMs, now,
+  ), [discharges, turnoAtual.startMs, now]);
 
   const recentCompleted = useMemo(() => {
     const latestByBed = new Map<string, Discharge>();
@@ -615,37 +445,6 @@ function TvPage() {
     }
     return Array.from(latestByBed.values());
   }, [discharges, turnoAtual.startMs]);
-
-  const recentCompletionVersionRef = useRef<Map<string, number>>(new Map());
-  const previousCompletionAtRef = useRef<Map<string, string>>(new Map());
-  const recentCompletionInitializedRef = useRef(false);
-  const [, forceRecentCompletionRerender] = useState(0);
-  useEffect(() => {
-    let changed = false;
-    const next = new Map<string, string>();
-    for (const d of recentCompleted) {
-      const key = operationalBedKey(d.unit || "", d.bed_number || "");
-      const completedAt = d.completed_at ?? "";
-      next.set(key, completedAt);
-      const before = previousCompletionAtRef.current.get(key);
-      if (
-        recentCompletionInitializedRef.current &&
-        completedAt &&
-        before !== completedAt
-      ) {
-        recentCompletionVersionRef.current.set(
-          key,
-          (recentCompletionVersionRef.current.get(key) ?? 0) + 1,
-        );
-        changed = true;
-      }
-    }
-    previousCompletionAtRef.current = next;
-    recentCompletionInitializedRef.current = true;
-    if (changed) forceRecentCompletionRerender((v) => v + 1);
-  }, [recentCompleted]);
-
-  const recentCompletionVersions = recentCompletionVersionRef.current;
 
   const emExecucaoPorBloco = useMemo(() => {
     let de = 0;
@@ -736,137 +535,33 @@ function TvPage() {
         </p>
       )}
 
-      <div className="min-w-0 max-w-full flex-none overflow-hidden px-4 pt-2.5 lg:px-6">
-        <div className="grid min-w-0 max-w-full gap-2 lg:grid-cols-2">
-          <div
-            key={operationState}
-            data-operation-state={operationState}
-            className={`qh-operation tv-operation-state-change min-w-0 overflow-hidden rounded-xl border px-3 py-2.5 ${
-              operationState === "critical"
-                ? "border-red-400/35 bg-red-400/[0.08]"
-                : operationState === "attention"
-                  ? "border-amber-400/30 bg-amber-400/[0.07]"
-                  : "border-emerald-400/20 bg-emerald-400/[0.045]"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                {operationState === "normal" ? (
-                  <Activity className="h-4 w-4 shrink-0 text-emerald-300" />
-                ) : (
-                  <AlertTriangle
-                    className={`h-4 w-4 shrink-0 ${operationState === "critical" ? "text-red-300" : "text-amber-300"}`}
-                  />
-                )}
-                <div className="min-w-0">
-                  <div className="text-xs normal-case tracking-normal text-white/40">
-                    Situação da operação
-                  </div>
-                  <div className="text-sm font-bold normal-case">
-                    {operationState === "critical"
-                      ? "Crítica"
-                      : operationState === "attention"
-                        ? "Atenção"
-                        : "Normal"}
-                  </div>
-                </div>
-              </div>
-              <span className="shrink-0 text-xs text-white/45 lg:text-xs">
-                Fila 15m:{" "}
-                <strong className={queueDelta15 > 0 ? "text-amber-200" : "text-white/75"}>
-                  {queueDelta15 > 0 ? `+${queueDelta15}` : queueDelta15}
-                </strong>
-              </span>
-            </div>
-            <div className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-white/60 lg:text-xs">
-              {operationAttention.slice(0, 2).map((item) => (
-                <span key={item} className="truncate">
-                  • {item}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="qh-recent min-w-0 max-w-full overflow-hidden rounded-xl border border-emerald-400/20 bg-emerald-400/[0.035] px-3 py-2.5">
-            <div className="flex items-center gap-2">
-              <CircleCheck className="h-4 w-4 shrink-0 text-emerald-300" />
-              <div className="text-xs font-semibold normal-case tracking-normal text-white/45">
-                Finalizados recentes
-              </div>
-            </div>
-            {recentCompleted.length ? (
-              <HorizontalAutoScroll resetKey={String(turnoAtual.startMs)}>
-                <div className="mt-2 flex min-w-max gap-1.5 pr-3">
-                  {recentCompleted.map((d) => {
-                    const recentKey = operationalBedKey(d.unit || "", d.bed_number || "");
-                    const recentVersion = recentCompletionVersions.get(recentKey) ?? 0;
-                    return (
-                    <div
-                      key={`${d.id}-recent-v${recentVersion}`}
-                      className={`qh-recent-item flex min-w-[112px] shrink-0 items-center justify-between gap-1.5 rounded-lg border border-emerald-300/15 bg-black/10 px-2 py-1.5 sm:min-w-[126px] sm:gap-2 ${
-                        recentVersion > 0 ? "tv-recent-completed-in" : ""
-                      }`}
-                    >
-                      <span className="truncate text-xs font-semibold text-white/75 lg:text-xs">
-                        {d.bed_number}
-                      </span>
-                      <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-emerald-200 lg:text-xs">
-                        {formatClockTime(d.completed_at!)}
-                      </span>
-                    </div>
-                    );
-                  })}
-                </div>
-              </HorizontalAutoScroll>
-            ) : (
-              <div className="mt-2 text-xs text-white/35 lg:text-xs">
-                Nenhuma higiene finalizada neste turno.
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-
-
-      <div className="flex-none grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 lg:gap-3 px-4 lg:px-6 py-2.5 lg:py-3">
+      <div className="flex-none grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 lg:gap-3 px-4 lg:px-6 py-2.5 lg:py-3">
         <KpiCard
           label="Em Limpeza"
           value={inFlightBeds.length}
           accent="oklch(0.75 0.22 155)"
-          trend={trendFor("inFlight", inFlightBeds.length)}
         />
         <KpiCard
           label="A Caminho"
           value={enRoute.length}
           accent="oklch(0.74 0.18 230)"
-          trend={trendFor("enRoute", enRoute.length)}
         />
         <KpiCard
           label="Altas Paradas"
           value={pausedBeds.length}
           accent="oklch(0.78 0.2 60)"
-          trend={trendFor("paused", pausedBeds.length)}
-          higherIsBad
         />
         <KpiCard
           label="Leitos Pausados"
           value={completedIssues.length}
           accent="oklch(0.72 0.23 25)"
-          trend={trendFor("completedIssues", completedIssues.length)}
-          higherIsBad
         />
         <KpiCard
-          label="A Caminho · média agora"
-          value={avgEnRouteAge ?? 0}
-          display={avgEnRouteAge == null ? "—" : `${avgEnRouteAge}m`}
+          label="Média de vago sujo"
+          value={avgDirtyVacancy ?? 0}
+          display={avgDirtyVacancy == null ? "—" : `${Math.floor(avgDirtyVacancy / 60)}h ${String(avgDirtyVacancy % 60).padStart(2, "0")}m`}
           accent="var(--qh-border)"
-        />
-        <KpiCard
-          label="Em execução · média agora"
-          value={avgExecution ?? 0}
-          display={avgExecution == null ? "—" : `${avgExecution}m`}
-          accent="var(--qh-border)"
+          description="Média da saída no Listo até o início da limpeza, nos leitos com início neste turno e horários válidos. Exclui boxes."
         />
       </div>
 
@@ -887,6 +582,8 @@ function TvPage() {
           flashVersions={flashVersions}
           entryVersions={entryVersions}
           worstId={worstCase?.id}
+          completionsControl={<RecentCompletions rows={recentCompleted} staffMap={staffMap} period={TURNO_LABEL[turnoAtual.label]} open={finalizedOpen} onOpenChange={setFinalizedOpen} />}
+          autoScrollPaused={finalizedOpen}
           onSelect={(discharge, originRect) => {
             setSelectedCardRect(originRect);
             setSelectedDischarge(discharge);
@@ -935,30 +632,6 @@ function TvPage() {
         />
       </div>
 
-      <div className="hidden lg:flex flex-none items-center justify-center gap-5 px-6 py-1.5 border-t border-white/10 text-xs text-white/40">
-        <span className="inline-flex items-center gap-1.5">
-          <BadgeCheck className="h-3.5 w-3.5 text-[oklch(0.72_0.16_150)]" />
-          {TURNO_LABEL[turnoAtual.label]}:{" "}
-          <span className="text-white/70 font-semibold">{concluidasHoje}</span> altas concluídas
-        </span>
-        <span className="text-white/20">·</span>
-        <span>
-          Bloco D/E:{" "}
-          <span className="text-white/70 font-semibold">{concluidasHojePorBloco.de}</span>
-        </span>
-        <span className="text-white/20">·</span>
-        <span>
-          Bloco B/C:{" "}
-          <span className="text-white/70 font-semibold">{concluidasHojePorBloco.bc}</span>
-        </span>
-        <span className="text-white/20">·</span>
-        <span>
-          Tempo médio em execução agora:{" "}
-          <span className="text-white/70 font-semibold">
-            {avgExecution == null ? "—" : `${avgExecution}m`}
-          </span>
-        </span>
-      </div>
       {selectedCurrentDischarge && (
         <DischargeTimelineModal
           discharge={selectedCurrentDischarge}
@@ -979,89 +652,40 @@ function TvPage() {
   );
 }
 
-function HorizontalAutoScroll({
-  children,
-  resetKey,
-}: {
-  children: ReactNode;
-  resetKey: string;
+function RecentCompletions({ rows, staffMap, period, open, onOpenChange }: {
+  rows: Discharge[];
+  staffMap: Map<string, Staff>;
+  period: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [ref, setRef] = useState<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!ref) return;
-    ref.scrollLeft = 0;
-
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
-
-    const USER_PAUSE_MS = 15_000;
-    let raf = 0;
-    let direction = 1;
-    let edgePause = 110;
-    let pausedUntil = 0;
-    let pos = 0;
-
-    const pauseForUser = () => {
-      pos = ref.scrollLeft;
-      pausedUntil = Date.now() + USER_PAUSE_MS;
-    };
-
-    ref.addEventListener("wheel", pauseForUser, { passive: true });
-    ref.addEventListener("touchstart", pauseForUser, { passive: true });
-    ref.addEventListener("touchmove", pauseForUser, { passive: true });
-    ref.addEventListener("pointerdown", pauseForUser, { passive: true });
-    ref.addEventListener("focusin", pauseForUser);
-    ref.addEventListener("keydown", pauseForUser);
-
-    const step = () => {
-      const max = Math.max(0, ref.scrollWidth - ref.clientWidth);
-      if (max > 4) {
-        if (Date.now() < pausedUntil) {
-          pos = ref.scrollLeft;
-        } else if (edgePause > 0) {
-          edgePause -= 1;
-        } else {
-          const distanceToEdge = Math.min(pos, max - pos);
-          const easing = Math.max(0.35, Math.min(1, distanceToEdge / 90));
-          pos += direction * 0.46 * easing;
-          if (pos >= max) {
-            pos = max;
-            direction = -1;
-            edgePause = 110;
-          } else if (pos <= 0) {
-            pos = 0;
-            direction = 1;
-            edgePause = 110;
-          }
-          ref.scrollLeft = Math.floor(pos);
-        }
-      } else {
-        pos = 0;
-        ref.scrollLeft = 0;
-      }
-      raf = requestAnimationFrame(step);
-    };
-
-    raf = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(raf);
-      ref.removeEventListener("wheel", pauseForUser);
-      ref.removeEventListener("touchstart", pauseForUser);
-      ref.removeEventListener("touchmove", pauseForUser);
-      ref.removeEventListener("pointerdown", pauseForUser);
-      ref.removeEventListener("focusin", pauseForUser);
-      ref.removeEventListener("keydown", pauseForUser);
-    };
-  }, [ref, resetKey]);
-
   return (
-    <div
-      ref={setRef}
-      className="scrollbar-hidden w-full max-w-full overflow-x-auto overscroll-contain"
-    >
-      {children}
-    </div>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Trigger className="shrink-0 rounded-md border border-white/15 px-2 py-1 text-xs font-semibold text-white/75 hover:bg-white/10">
+        Finalizados · {rows.length}
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/70" />
+        <Dialog.Content className="dark fixed left-1/2 top-1/2 z-[81] flex max-h-[85dvh] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#29313a] bg-[#12161b] text-[#f0f3f6] shadow-xl focus:outline-none" style={{ width: "min(36rem, calc(100% - 24px))" }}>
+          <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#29313a] p-4">
+            <div className="min-w-0">
+              <Dialog.Title className="text-base font-semibold">Finalizados recentes</Dialog.Title>
+              <Dialog.Description className="mt-1 text-xs text-[#b1bac5]">{period} · última conclusão disponível por leito/box ({rows.length})</Dialog.Description>
+            </div>
+            <Dialog.Close aria-label="Fechar finalizados" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#29313a] hover:bg-white/10"><X className="h-4 w-4" /></Dialog.Close>
+          </div>
+          <ul className="min-h-0 overflow-y-auto overscroll-contain px-4 py-2" aria-label="Conclusões do turno">
+            {rows.length === 0 ? <li className="py-4 text-sm text-[#b1bac5]">Nenhuma higiene finalizada neste turno.</li> : rows.map((d) => (
+              <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-[#29313a] py-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)]">
+                <span className="min-w-0 break-words font-semibold">{d.bed_number}</span>
+                <time className="font-mono tabular-nums text-emerald-200">{formatClockTime(d.completed_at!)}</time>
+                <span className="col-span-2 min-w-0 break-words text-[#b1bac5] sm:col-span-1">{d.assigned_staff_id ? staffMap.get(d.assigned_staff_id)?.name ?? "Não informado" : "Não informado"}</span>
+              </li>
+            ))}
+          </ul>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -1082,25 +706,18 @@ function KpiCard({
   value,
   display,
   accent,
-  trend,
-  higherIsBad,
+  description,
 }: {
   label: string;
   value: number;
   display?: string;
   accent: string;
-  trend?: number | null;
-  higherIsBad?: boolean;
+  description?: string;
 }) {
-  const trendColor =
-    trend == null || trend === 0
-      ? "rgba(255,255,255,0.35)"
-      : trend > 0 === !!higherIsBad
-        ? "oklch(0.7 0.19 25)" // piorou
-        : "oklch(0.72 0.17 155)"; // melhorou
   return (
     <div
-      className="panel-kpi-card flex flex-col gap-0.5 rounded-xl border px-2.5 py-2 sm:px-3 lg:flex-row lg:items-center lg:justify-between lg:gap-0 lg:px-4"
+      title={description}
+      className="panel-kpi-card min-w-0 flex flex-col gap-0.5 rounded-xl border px-2.5 py-2 sm:px-3 lg:flex-row lg:items-center lg:justify-between lg:gap-0 lg:px-4"
       style={{
         ["--panel-accent" as string]: accent,
         backgroundColor: "var(--qh-surface)",
@@ -1119,16 +736,6 @@ function KpiCard({
         >
           {display ?? value}
         </div>
-        {trend != null && trend !== 0 && (
-          <span
-            className="text-xs font-mono"
-            style={{ color: trendColor }}
-            title="Comparado a 1h atrás"
-          >
-            {trend > 0 ? "▲" : "▼"}
-            {Math.abs(trend)}
-          </span>
-        )}
       </div>
     </div>
   );
@@ -1211,6 +818,8 @@ function TerminalBedsPanel({
   flashVersions,
   entryVersions,
   worstId,
+  completionsControl,
+  autoScrollPaused,
   onSelect,
   className,
 }: {
@@ -1223,6 +832,8 @@ function TerminalBedsPanel({
   flashVersions?: Map<string, number>;
   entryVersions?: Map<string, number>;
   worstId?: string;
+  completionsControl?: React.ReactNode;
+  autoScrollPaused?: boolean;
   onSelect?: (discharge: Discharge, originRect: DOMRect) => void;
   className?: string;
 }) {
@@ -1239,8 +850,7 @@ function TerminalBedsPanel({
     caminho: "A Caminho",
     execucao: "Em Execução",
   } as const;
-  // Em execução que estourou a meta: vermelho, sem chamar mais atenção que isso
-  // (sem piscar, sem selo extra) — só a cor muda e o rótulo vira "Estourado".
+  // O vermelho indica tempo excedido apenas na barra de execução.
   const OVERDUE_COLOR = "oklch(0.68 0.19 25)";
 
   const terminalCards = [
@@ -1315,35 +925,14 @@ function TerminalBedsPanel({
       className={`terminal-bed-cards h-[520px] lg:h-full panel-surface rounded-xl border overflow-hidden flex flex-col lg:min-h-0 ${className ?? ""}`}
     >
       <div className="flex-none px-4 py-2 border-b border-white/10">
-        <div className="flex items-baseline gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-bold sm:text-base">
             <BrushCleaning className="w-4 h-4 text-white/60" />
             Leitos em Higienização
           </h2>
+          {completionsControl}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-1.5">
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs lg:text-xs font-medium text-white/55">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR.execucao }} />
-              Em execução
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR.caminho }} />A
-              caminho
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR.parada }} />
-              Alta parada
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR.desmontagem }} />
-              Em desmontagem
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full" style={{ background: OVERDUE_COLOR }} />
-              Estourado
-            </span>
-          </div>
           {/* Altas paradas por bloco — sempre visível, mobile incluso. */}
           <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:ml-auto sm:w-auto sm:flex-nowrap">
             <span className="text-[11px] font-semibold normal-case tracking-normal text-white/40 sm:whitespace-nowrap sm:text-xs">
@@ -1386,7 +975,7 @@ function TerminalBedsPanel({
         {cards.length === 0 ? (
           <div className="p-4 text-center text-white/40 text-sm">Nenhum leito em higienização.</div>
         ) : (
-          <AutoScroll>
+          <AutoScroll paused={autoScrollPaused}>
             <div ref={gridRef} className="qh-bed-grid relative grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 sm:p-3 lg:grid-cols-4 xl:grid-cols-5">
               {cards.map(({ d, kind }) => {
                 const name = d.assigned_staff_id ? staffMap.get(d.assigned_staff_id)?.name : null;
@@ -1412,7 +1001,7 @@ function TerminalBedsPanel({
                 const displayName = dismantleName ?? name;
                 const base = isDismantling
                   ? KIND_COLOR.desmontagem
-                  : overtime ? OVERDUE_COLOR : KIND_COLOR[kind];
+                  : KIND_COLOR[kind];
                 return (
                   <div
                     key={d.id}
@@ -1420,6 +1009,7 @@ function TerminalBedsPanel({
                     onClick={(event) => onSelect?.(d, event.currentTarget.getBoundingClientRect())}
                     role={onSelect ? "button" : undefined}
                     tabIndex={onSelect ? 0 : undefined}
+                    aria-label={overtime ? `${d.bed_number}, Em Execução, tempo excedido: ${formatElapsed(d.status_updated_at, nowMs)}` : undefined}
                     onKeyDown={(e) => {
                       if (onSelect && (e.key === "Enter" || e.key === " ")) {
                         e.preventDefault();
@@ -1433,7 +1023,7 @@ function TerminalBedsPanel({
                       ["--qh-accent" as string]: base,
                     }}
                   >
-                    {isWorst && (
+                    {isWorst && !overtime && (
                       <span
                         className="panel-critical-badge absolute -right-1 -top-1 rounded-[3px] border px-1 py-px text-[11px] font-semibold normal-case tracking-normal sm:-right-1.5 sm:-top-1.5 sm:text-xs"
                         style={{
@@ -1467,9 +1057,8 @@ function TerminalBedsPanel({
                           >
                             {formatElapsed(d.status_updated_at, nowMs)}
                           </span>
-                          <span className="mt-1 line-clamp-1 text-[11px] leading-tight text-white/55 sm:text-xs">
-                            {d.unit || "Unidade não informada"}
-                          </span>
+                          {/* Preserve the approved card scale after removing the location line. */}
+                          <span aria-hidden="true" className="mt-1 h-[1lh] text-[11px] leading-tight sm:text-xs" />
                         </>
                       ) : (
                         <span
@@ -1482,40 +1071,24 @@ function TerminalBedsPanel({
                       )}
                     </div>
                     <div className="qh-bed-state flex flex-wrap items-center justify-between gap-1">
-                      <span
+                      {(kind !== "parada" || isDismantling || dismantle) && <span
                         key={version}
                         className={`qh-bed-status inline-block min-w-0 break-words rounded py-px text-[11px] font-semibold normal-case leading-tight tracking-normal sm:text-[11px] lg:text-[11px] ${
                           version > 0 ? "tv-status-pill-morph" : ""
                         }`}
                         style={{ color: `color-mix(in srgb, ${base} 55%, white)` }}
                       >
-                        {isDismantling ? KIND_LABEL.desmontagem : overtime ? "Estourado" : KIND_LABEL[kind]}
-                      </span>
-                      {isDismantling ? (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/65 sm:text-xs">
-                          Início {formatClockTime(dismantle.startedAt)}
+                        {isDismantling ? KIND_LABEL.desmontagem : kind === "parada" ? "Desmontado" : KIND_LABEL[kind]}
+                      </span>}
+                      {kind === "caminho" && dismantle && !isDismantling && (
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/65 sm:text-xs">Desmontado {formatClockTime(dismantle.startedAt)}</span>
+                      )}
+                      {kind === "parada" && !isDismantling && (
+                        <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-white/50 sm:text-xs">
+                          Saída {d.source_available_at && Number.isFinite(Date.parse(d.source_available_at)) ? formatClockTime(d.source_available_at) : "—"}
                         </span>
-                      ) : kind === "execucao" ? (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/55 sm:text-xs">
-                          Início {formatClockTime(d.status_updated_at)}
-                        </span>
-                      ) : dismantle ? (
-                        <span
-                          className="shrink-0 font-mono text-[11px] tabular-nums sm:text-xs"
-                          style={{
-                            color: dismantle.active
-                              ? KIND_COLOR.desmontagem
-                              : "rgba(255,255,255,0.62)",
-                          }}
-                        >
-                          {dismantle.active ? "Em desmontagem" : "Desmontado"}{" "}
-                          {formatClockTime(dismantle.startedAt)}
-                        </span>
-                      ) : kind === "parada" ? (
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/50 sm:text-xs">
-                          Registro {formatClockTime(d.status_updated_at)}
-                        </span>
-                      ) : null}
+                      )}
+
                     </div>
                     {kind === "execucao" && target != null && (
                       <div className="tv-card-progress-track h-1 overflow-hidden rounded-full bg-white/10">
