@@ -784,9 +784,6 @@
 .tv-terminal-page .tv-name-handoff { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
 .tv-terminal-page .qh-bed-state { align-items: baseline; }
 .tv-terminal-page .qh-bed-state > span { font-family: inherit; font-size: 11px; max-width: 100%; }
-/* Secondary timings only: keep the existing font and improve numerical emphasis. */
-.tv-terminal-page .qh-secondary-time { font-weight: 500; color: var(--qh-text-secondary); letter-spacing: -0.015em; }
-.tv-terminal-page .qh-bed-state > .qh-secondary-time { font-size: 12px; }
 .tv-terminal-page .qh-overdue-label { color: oklch(0.86 0.13 25); font-weight: 600; }
 .tv-terminal-page .qh-bed-status { font-weight: 600; }
 .tv-terminal-page .panel-critical-badge { top: -7px; right: 6px; font-size: 11px; line-height: 14px; }

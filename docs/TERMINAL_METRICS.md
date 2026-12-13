@@ -49,3 +49,13 @@ Waiting cards show the source availability as Saída, without location or the
 repeated waiting label. Removed start labels remain available in details and
 staff. Overdue cleaning retains its normal green card; only its progress bar
 uses red. Existing oldest-case marker remains for non-overdue cards.
+
+### Selective card restoration
+
+The operator requested the exact previous Terminal bed cards and original gray
+secondary timings. Restored card presentation from `9cb0132d`, including the
+original location, status, Registro/Início labels and overdue color. The compact
+header, five KPIs, Finalizados dialog, paused strip, Listo detail timestamps and
+all backend behavior remain from the newer version. Staff retains the negotiated
+word Estourado while gray timings return to the original typography. The earlier
+cleanup/polish notes above describe historical iterations, not current card styling.

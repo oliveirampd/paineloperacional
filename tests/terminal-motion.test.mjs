@@ -11,9 +11,9 @@ assert.doesNotMatch(tv, /tv-critical-breathe/);
 assert.doesNotMatch(css, /tv-critical-breathe|@keyframes tv-critical-breathe/);
 assert.match(tv, /const OVERDUE_COLOR =/);
 assert.match(tv, /mais antigo/);
-assert.match(tv, /tempo excedido/);
+assert.match(tv, /overtime \? "Estourado" : KIND_LABEL\[kind\]/);
 assert.match(tv, /background: overtime \? OVERDUE_COLOR : base/);
-assert.doesNotMatch(tv, /overtime \? OVERDUE_COLOR : KIND_COLOR/);
+assert.match(tv, /overtime \? OVERDUE_COLOR : KIND_COLOR/);
 
 // Stable React identity prevents remounts on each status change.
 assert.match(tv, /key=\{d\.id\}\s*data-motion-bed=/);

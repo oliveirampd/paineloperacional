@@ -850,7 +850,7 @@ function TerminalBedsPanel({
     caminho: "A Caminho",
     execucao: "Em Execução",
   } as const;
-  // O vermelho indica tempo excedido na barra e no rótulo, sem recolorir o card.
+  // Aparência original: execução estourada usa a cor e o rótulo de estouro.
   const OVERDUE_COLOR = "oklch(0.68 0.19 25)";
 
   const terminalCards = [
@@ -997,7 +997,7 @@ function TerminalBedsPanel({
                 const displayName = dismantleName ?? name;
                 const base = isDismantling
                   ? KIND_COLOR.desmontagem
-                  : KIND_COLOR[kind];
+                  : overtime ? OVERDUE_COLOR : KIND_COLOR[kind];
                 return (
                   <div
                     key={d.id}
@@ -1005,7 +1005,6 @@ function TerminalBedsPanel({
                     onClick={(event) => onSelect?.(d, event.currentTarget.getBoundingClientRect())}
                     role={onSelect ? "button" : undefined}
                     tabIndex={onSelect ? 0 : undefined}
-                    aria-label={overtime ? `${d.bed_number}, Em Execução, tempo excedido: ${formatElapsed(d.status_updated_at, nowMs)}` : undefined}
                     onKeyDown={(e) => {
                       if (onSelect && (e.key === "Enter" || e.key === " ")) {
                         e.preventDefault();
@@ -1019,7 +1018,7 @@ function TerminalBedsPanel({
                       ["--qh-accent" as string]: base,
                     }}
                   >
-                    {isWorst && !overtime && (
+                    {isWorst && (
                       <span
                         className="panel-critical-badge absolute -right-1 -top-1 rounded-[3px] border px-1 py-px text-[11px] font-semibold normal-case tracking-normal sm:-right-1.5 sm:-top-1.5 sm:text-xs"
                         style={{
@@ -1036,22 +1035,25 @@ function TerminalBedsPanel({
                         {d.bed_number}
                       </span>
                       {(kind !== "parada" || isDismantling) && (
-                        <span className="qh-secondary-time shrink-0 font-mono text-xs tabular-nums sm:text-sm">
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-white/80 sm:text-sm">
                           {formatElapsed(isDismantling ? dismantle.startedAt : d.status_updated_at, nowMs)}
                         </span>
                       )}
                     </div>
-                    <div className={`flex-1 flex flex-col items-center justify-center py-1 text-center ${kind === "parada" && !isDismantling ? "min-h-[63px] sm:min-h-[66px] lg:min-h-[70px]" : "min-h-[48px]"}`}>
+                    <div className="flex-1 flex flex-col items-center justify-center py-1 text-center min-h-[48px]">
                       {kind === "parada" && !isDismantling ? (
                         <>
-                          <span className="text-xs font-semibold normal-case tracking-normal text-white/70 sm:text-[13px]">
+                          <span className="text-[11px] font-semibold normal-case tracking-normal text-white/55 sm:text-xs">
                             Alta parada há
                           </span>
                           <span
-                            className="mt-1 font-mono text-xl font-bold leading-none tabular-nums sm:text-[22px] lg:text-[26px]"
+                            className="mt-1 font-mono text-lg font-bold leading-none tabular-nums sm:text-xl lg:text-2xl"
                             style={{ color: "var(--qh-text)" }}
                           >
                             {formatElapsed(d.status_updated_at, nowMs)}
+                          </span>
+                          <span className="mt-1 line-clamp-1 text-[11px] leading-tight text-white/55 sm:text-xs">
+                            {d.unit || "Unidade não informada"}
                           </span>
                         </>
                       ) : (
@@ -1065,25 +1067,40 @@ function TerminalBedsPanel({
                       )}
                     </div>
                     <div className="qh-bed-state flex flex-wrap items-center justify-between gap-1">
-                      {(kind !== "parada" || isDismantling || dismantle) && <span
+                      <span
                         key={version}
                         className={`qh-bed-status inline-block min-w-0 break-words rounded py-px text-[11px] font-semibold normal-case leading-tight tracking-normal sm:text-[11px] lg:text-[11px] ${
                           version > 0 ? "tv-status-pill-morph" : ""
                         }`}
                         style={{ color: `color-mix(in srgb, ${base} 55%, white)` }}
                       >
-                        {isDismantling ? KIND_LABEL.desmontagem : kind === "parada" ? "Desmontado" : KIND_LABEL[kind]}
-                      </span>}
-                      {overtime && <span className="qh-overdue-label font-semibold leading-tight">Estourado</span>}
-                      {kind === "caminho" && dismantle && !isDismantling && (
-                        <span className="qh-secondary-time shrink-0 font-mono text-[11px] tabular-nums sm:text-xs">Desmontado {formatClockTime(dismantle.startedAt)}</span>
-                      )}
-                      {kind === "parada" && !isDismantling && (
-                        <span className="qh-secondary-time ml-auto shrink-0 font-mono text-[11px] tabular-nums sm:text-xs">
-                          Saída {d.source_available_at && Number.isFinite(Date.parse(d.source_available_at)) ? formatClockTime(d.source_available_at) : "—"}
+                        {isDismantling ? KIND_LABEL.desmontagem : overtime ? "Estourado" : KIND_LABEL[kind]}
+                      </span>
+                      {isDismantling ? (
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/65 sm:text-xs">
+                          Início {formatClockTime(dismantle.startedAt)}
                         </span>
-                      )}
-
+                      ) : kind === "execucao" ? (
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/55 sm:text-xs">
+                          Início {formatClockTime(d.status_updated_at)}
+                        </span>
+                      ) : dismantle ? (
+                        <span
+                          className="shrink-0 font-mono text-[11px] tabular-nums sm:text-xs"
+                          style={{
+                            color: dismantle.active
+                              ? KIND_COLOR.desmontagem
+                              : "rgba(255,255,255,0.62)",
+                          }}
+                        >
+                          {dismantle.active ? "Em desmontagem" : "Desmontado"}{" "}
+                          {formatClockTime(dismantle.startedAt)}
+                        </span>
+                      ) : kind === "parada" ? (
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/50 sm:text-xs">
+                          Registro {formatClockTime(d.status_updated_at)}
+                        </span>
+                      ) : null}
                     </div>
                     {kind === "execucao" && target != null && (
                       <div className="tv-card-progress-track h-1 overflow-hidden rounded-full bg-white/10">
@@ -1538,14 +1555,14 @@ function StaffPanel({
                       {start && (
                         <div className="flex flex-col items-end ml-2">
                           <span
-                            className="qh-secondary-time font-mono tabular-nums text-[13px]"
+                            className="font-mono tabular-nums text-xs"
                             style={{
-                              color: overTarget ? "oklch(0.82 0.13 25)" : undefined,
+                              color: overTarget ? "oklch(0.78 0.14 25)" : "currentColor",
                             }}
                           >
                             {formatElapsed(start, nowMs)}
                           </span>
-                          <span className="qh-secondary-time font-mono tabular-nums text-xs">
+                          <span className="font-mono tabular-nums text-xs text-white/40">
                             início {formatClockTime(start)}
                           </span>
                         </div>
@@ -1564,7 +1581,7 @@ function StaffPanel({
                             }}
                           />
                         </div>
-                        <div className="qh-secondary-time mt-0.5 text-right text-xs font-mono">
+                        <div className="mt-0.5 text-right text-xs font-mono text-white/35">
                           meta {target}min{overTarget && <span className="qh-overdue-label"> · Estourado</span>}
                         </div>
                       </div>
