@@ -581,7 +581,6 @@ function TvPage() {
           staffMap={staffMap}
           flashVersions={flashVersions}
           entryVersions={entryVersions}
-          worstId={worstCase?.id}
           completionsControl={<RecentCompletions rows={recentCompleted} staffMap={staffMap} period={TURNO_LABEL[turnoAtual.label]} open={finalizedOpen} onOpenChange={setFinalizedOpen} />}
           autoScrollPaused={finalizedOpen}
           onSelect={(discharge, originRect) => {
@@ -817,7 +816,6 @@ function TerminalBedsPanel({
   staffMap,
   flashVersions,
   entryVersions,
-  worstId,
   completionsControl,
   autoScrollPaused,
   onSelect,
@@ -831,7 +829,6 @@ function TerminalBedsPanel({
   staffMap: Map<string, Staff>;
   flashVersions?: Map<string, number>;
   entryVersions?: Map<string, number>;
-  worstId?: string;
   completionsControl?: React.ReactNode;
   autoScrollPaused?: boolean;
   onSelect?: (discharge: Discharge, originRect: DOMRect) => void;
@@ -977,7 +974,6 @@ function TerminalBedsPanel({
                 const name = d.assigned_staff_id ? staffMap.get(d.assigned_staff_id)?.name : null;
                 const version = flashVersions?.get(d.external_id ?? "") ?? 0;
                 const entryVersion = entryVersions?.get(d.external_id ?? "") ?? 0;
-                const isWorst = worstId && d.id === worstId;
                 const minutes = elapsedMinutes(d.status_updated_at, nowMs);
                 const target =
                   kind === "execucao" ? hygieneTargetMinutes(d.bed_number, d.unit) : null;
@@ -1018,18 +1014,6 @@ function TerminalBedsPanel({
                       ["--qh-accent" as string]: base,
                     }}
                   >
-                    {isWorst && (
-                      <span
-                        className="panel-critical-badge absolute -right-1 -top-1 rounded-[3px] border px-1 py-px text-[11px] font-semibold normal-case tracking-normal sm:-right-1.5 sm:-top-1.5 sm:text-xs"
-                        style={{
-                          borderColor: "oklch(0.7 0.2 25 / 0.5)",
-                          background: "oklch(0.30 0.08 25)",
-                          color: "oklch(0.90 0.05 25)",
-                        }}
-                      >
-                        mais antigo
-                      </span>
-                    )}
                     <div className="flex items-baseline justify-between gap-1">
                       <span className="truncate text-sm font-bold tabular-nums sm:text-base lg:text-xl">
                         {d.bed_number}
@@ -1098,7 +1082,7 @@ function TerminalBedsPanel({
                         </span>
                       ) : kind === "parada" ? (
                         <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/50 sm:text-xs">
-                          Registro {formatClockTime(d.status_updated_at)}
+                          Saída {d.source_available_at && Number.isFinite(Date.parse(d.source_available_at)) ? formatClockTime(d.source_available_at) : "—"}
                         </span>
                       ) : null}
                     </div>
