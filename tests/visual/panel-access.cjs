@@ -16,7 +16,7 @@ let logs=""; server.stdout.on("data",d=>logs+=d); server.stderr.on("data",d=>log
     for(let i=0;i<100&&!logs.includes("Local:");i++) await new Promise(r=>setTimeout(r,100));
     assert(logs.includes("Local:"),logs);
     browser=await chromium.launch({executablePath:process.env.QH_CHROMIUM,args:["--no-sandbox"]});
-    let config={enabled:true,revision:0,updated_at:new Date().toISOString()}, writes=0, dataReads=0, statusReads=0;
+    let config={enabled:true,revision:0,updated_at:new Date().toISOString()}, writes=0, dataReads=0, statusReads=0, statusFault="none";
     const setup=async(context,authorized=false)=>{
       if(authorized) await context.addInitScript(()=>localStorage.setItem("sb-qh-fixture-auth-token",JSON.stringify({
         access_token:"synthetic-access",refresh_token:"synthetic-refresh",token_type:"bearer",expires_at:Math.floor(Date.now()/1000)+3600,
@@ -25,7 +25,12 @@ let logs=""; server.stdout.on("data",d=>logs+=d); server.stderr.on("data",d=>log
       await context.route("**/*",async r=>{
         const req=r.request(),url=new URL(req.url());
         if(req.isNavigationRequest()&&url.hostname==="127.0.0.1") return r.fulfill({contentType:"text/html",body:html});
-        if(url.pathname==="/api/public/panel-status"){statusReads++;return r.fulfill({json:config});}
+        if(url.pathname==="/api/public/panel-status"){
+          statusReads++;
+          if(statusFault==="once"){statusFault="none";return r.fulfill({status:503,json:{enabled:false}});}
+          if(statusFault==="persistent")return r.fulfill({status:503,json:{enabled:false}});
+          return r.fulfill({json:config});
+        }
         if(url.pathname==="/api/public/sync-health")return r.fulfill({json:{status:"healthy"}});
         if(url.pathname.includes("/rest/v1/")){dataReads++;return r.fulfill({json:[],headers:{"access-control-allow-origin":"*"}});}
         if(url.pathname.includes("/_serverFn/")){
@@ -41,6 +46,23 @@ let logs=""; server.stdout.on("data",d=>logs+=d); server.stderr.on("data",d=>log
     };
     const context=await browser.newContext(); await setup(context); const p=await context.newPage();
     await p.goto("http://127.0.0.1:8081/tv");await p.getByRole("heading",{name:"Painel de Higienização Terminal",exact:true}).waitFor();
+    // A failed status check must not pretend the owner switched the panel off.
+    statusFault="once";
+    await p.waitForTimeout(5500);
+    assert(await p.getByRole("heading",{name:"Painel de Higienização Terminal",exact:true}).isVisible());
+    assert.equal(await p.getByRole("heading",{name:"Painel temporariamente indisponível"}).count(),0);
+    await p.waitForTimeout(5000);
+    statusFault="persistent";
+    await p.getByRole("heading",{name:"Reconectando ao painel…"}).waitFor({timeout:17000});
+    assert.equal(await p.getByRole("heading",{name:"Painel de Higienização Terminal",exact:true}).count(),0);
+    assert.equal(await p.getByRole("heading",{name:"Painel temporariamente indisponível"}).count(),0);
+    for(const width of [320,390,768,1366,1920,3840]){
+      await p.setViewportSize({width,height:width>1000?1080:640});
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      if([320,1920].includes(width))await p.screenshot({path:path.join(out,`reconnecting-${width}.png`)});
+    }
+    statusFault="none";
+    await p.getByRole("heading",{name:"Painel de Higienização Terminal",exact:true}).waitFor({timeout:9000});
     config.enabled=false;
     await p.getByRole("heading",{name:"Painel temporariamente indisponível"}).waitFor({timeout:9000});
     const countAfterOff=dataReads;
@@ -84,7 +106,7 @@ let logs=""; server.stdout.on("data",d=>logs+=d); server.stderr.on("data",d=>log
     await admin.getByText("Painel ligado. A coleta foi retomada e as telas voltam automaticamente.",{exact:true}).waitFor();
     assert.equal(writes,1);assert.equal(await admin.getByRole("switch").getAttribute("aria-checked"),"true");
     await admin.getByRole("switch").click();await admin.getByRole("button",{name:"Confirmar desligamento"}).click();
-    await admin.getByText("Painel desligado. A coleta foi pausada; as telas abertas serão bloqueadas em até 5 segundos.",{exact:true}).waitFor();
+    await admin.getByText("Painel desligado. A coleta foi pausada; as telas abertas serão bloqueadas automaticamente (normalmente em até 5 segundos).",{exact:true}).waitFor();
     assert.equal(writes,2);assert.equal(await admin.getByRole("switch").getAttribute("aria-checked"),"false");
     await admin.setViewportSize({width:390,height:844});await admin.screenshot({path:path.join(out,"admin-390.png")});
     fs.writeFileSync(path.join(out,"report.json"),JSON.stringify({sizes,writes,statusReads,publicDataStopped:true,automaticResume:true,reducedMotion:true,noPublicContactOrAdminLinks:true},null,2));

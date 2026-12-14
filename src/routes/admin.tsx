@@ -57,7 +57,7 @@ export function PanelAdministration() {
       const next = await setPanelAvailability({ data: { enabled: !config.enabled, revision: config.revision } });
       setConfig(next); setConfirming(false);
       setNotice(next.enabled ? "Painel ligado. A coleta foi retomada e as telas voltam automaticamente." :
-        "Painel desligado. A coleta foi pausada; as telas abertas serão bloqueadas em até 5 segundos.");
+        "Painel desligado. A coleta foi pausada; as telas abertas serão bloqueadas automaticamente (normalmente em até 5 segundos).");
     } catch {
       setError("A alteração não foi confirmada. Confira o estado antes de tentar novamente.");
       try { setConfig(await getPanelAdministration()); } catch { setConfig(null); }
