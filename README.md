@@ -37,4 +37,4 @@ A lista completa de testes está em `.github/workflows/build.yml`. Fixtures visu
 
 `supabase/migrations/` contém o histórico de schema necessário à manutenção. O bootstrap é exclusivo para um projeto novo e vazio; não deve ser executado sobre produção. Consulte `docs/SYNC_RUNBOOK.md`, `docs/PANEL_AVAILABILITY.md`, `docs/TERMINAL_METRICS.md` e `docs/TI_REVIEW.md` antes de mudar infraestrutura ou autenticação.
 
-Esta entrega é uma revisão em branch separada, sem deploy e sem alteração no banco. A integração depende dos checks e da validação responsiva pendentes descritos no relatório.
+Esta entrega é uma revisão em branch separada, sem deploy e sem alteração no banco. O CI de build/testes passou. A auditoria de dependências apontou duas críticas, e a validação responsiva da branch permanece pendente. O teste direto da produção confirmou o Terminal, mas a Diária permaneceu em carregamento. Consulte os detalhes e limites no relatório antes de integrar.

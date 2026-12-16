@@ -234,7 +234,14 @@
   "verification": {
     "protectedRuntimeFilesIdentical": true,
     "productionModified": false,
-    "browserValidation": "blocked-before-launch",
-    "bunFrozenInstall": "pending-CI"
+    "branchBrowserValidation": "blocked-before-launch",
+    "productionBrowserTest": {
+      "terminal": "passed-read-only",
+      "daily": "remained-loading"
+    },
+    "bunFrozenInstall": "CI-passed",
+    "ciBuildRun": 49899951130,
+    "dependencyAudit": "2-critical-findings",
+    "ciAuditRun": 49899951040
   }
 }
