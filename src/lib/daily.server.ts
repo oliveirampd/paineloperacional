@@ -13,7 +13,9 @@ const BRT_OFFSET_MS = 3 * 60 * 60 * 1000;
 const QUERY_MARGIN_MS = 10 * 60 * 1000;
 const RESULT_CACHE_TTL_MS = 30 * 1000;
 const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
-const LISTO_REQUEST_BUDGET_MS = 9 * 1000;
+// Consultas paginadas do turno podem ultrapassar 9s em oscilação do Listo.
+// Mantemos um limite abaixo do intervalo de 30s da tela, sem aumentar a frequência.
+const LISTO_REQUEST_BUDGET_MS = 20 * 1000;
 const STALE_EDGE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 let tokenCache: { token: string; expiresAt: number } | null = null;
@@ -80,7 +82,8 @@ async function readEdgeEvents(request: Request): Promise<DailyResult | null> {
     if (!response) return null;
     const value = await response.json() as DailyResult | DailyBedEvent[];
     // Cache anterior não tinha horário de origem: nunca apresentá-lo como fresco.
-    return Array.isArray(value) ? { events: value, at: null, stale: true } : value;
+    if (Array.isArray(value) || !Array.isArray(value?.events) || !value.at || !Number.isFinite(Date.parse(value.at))) return null;
+    return value;
   } catch {
     return null;
   }
@@ -223,10 +226,12 @@ async function fetchAnswers(start: Date, end: Date): Promise<ListoAnswer[]> {
 
     if (!res.ok) throw new Error("Falha ao consultar as rotinas");
     const body = (await res.json()) as ListoAnswer[] | { data?: ListoAnswer[] };
-    const rows = Array.isArray(body) ? body : (body.data ?? []);
+    const rows = Array.isArray(body) ? body : body?.data;
+    if (!Array.isArray(rows)) throw new Error("Resposta inválida ao consultar as rotinas");
     pages = page;
     all.push(...rows);
     if (rows.length < pageSize) break;
+    if (page === 30) throw new Error("Consulta de rotinas incompleta: limite de páginas atingido");
   }
 
   console.info("[diaria:listo]", {
@@ -412,13 +417,12 @@ export async function loadDailyBedEvents(): Promise<DailyResult> {
   }
 
   const edgeResult = await readDailyEdgeCache(shiftStartMs);
-  if (edgeResult) {
-    dailyCache = {
-      shiftStartMs,
-      expiresAt: Date.now() + RESULT_CACHE_TTL_MS,
-      result: edgeResult,
-    };
-    return edgeResult;
+  if (edgeResult && !edgeResult.stale && edgeResult.at) {
+    const expiresAt = Date.parse(edgeResult.at) + RESULT_CACHE_TTL_MS;
+    if (expiresAt > Date.now()) {
+      dailyCache = { shiftStartMs, expiresAt, result: edgeResult };
+      return edgeResult;
+    }
   }
 
   // Outra requisição pode ter começado enquanto consultávamos o cache de borda.

@@ -153,6 +153,7 @@ function DiariaPage() {
   const [searchMessage, setSearchMessage] = useState<string | null>(null);
   const [highlightedBed, setHighlightedBed] = useState<string | null>(null);
   const [recentlyCompletedBeds, setRecentlyCompletedBeds] = useState<Set<string>>(new Set());
+  const latestSnapshotAt = useRef<number | null>(null);
   const previousStatuses = useRef<Map<string, DailyBedEvent["status"]>>(new Map());
   const completionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -172,6 +173,14 @@ function DiariaPage() {
       try {
         const res = await getDailyBeds();
         if (!alive) return;
+        const responseAt = res.at ? Date.parse(res.at) : NaN;
+        if (!Number.isFinite(responseAt)) throw new Error("Consulta sem horário válido");
+        if (latestSnapshotAt.current !== null && responseAt < latestSnapshotAt.current) {
+          setStale(true);
+          setErro("Dados anteriores preservados: aguardando atualização do Listo.");
+          return;
+        }
+        latestSnapshotAt.current = responseAt;
         const nextStatuses = new Map(
           res.events.map((event) => [`${event.bed}|${event.kind}`, event.status] as const),
         );
@@ -191,11 +200,14 @@ function DiariaPage() {
         }
         previousStatuses.current = nextStatuses;
         setEvents(res.events);
-        setLastAt(res.at ? Date.parse(res.at) : null);
+        setLastAt(responseAt);
         setStale(res.stale);
         setErro(res.stale ? "Dados anteriores: não foi possível consultar o Listo agora." : null);
       } catch {
-        if (alive) setErro("Não foi possível atualizar agora.");
+        if (alive) {
+          setStale(true);
+          setErro("Não foi possível atualizar agora. Nova tentativa automática em até 30 segundos.");
+        }
       } finally {
         running = false;
         if (alive) setLoading(false);
@@ -514,6 +526,10 @@ function DiariaPage() {
 
   const hasMapFilter =
     blockFilter !== "all" || floorFilter != null || routineFilter !== "all" || viewMode !== "all";
+  // Não apresentar zeros fictícios enquanto aguarda a primeira leitura do turno.
+  const hasCurrentSnapshot = lastAt !== null && nowMs > 0 &&
+    lastAt <= nowMs + 60_000 && nowMs - lastAt < 9 * 60 * 60 * 1000 &&
+    periodoAtualBRT(lastAt) === periodo;
 
   return (
     <div
@@ -541,9 +557,9 @@ function DiariaPage() {
         </div>
         <div className="mt-1.5 flex min-w-0 flex-wrap items-center justify-between gap-1.5 text-[11px] text-white/45 sm:gap-2 sm:text-xs">
           <span>{ACTIVE_BEDS.length} leitos cadastrados · rotinas do turno atual</span>
-          {stale || lastAt === null ? (
+          {stale || !hasCurrentSnapshot ? (
             <span role="status" className="text-amber-200">
-              {stale ? "Dados anteriores" : "Aguardando atualização"}
+              {hasCurrentSnapshot && stale ? "Dados anteriores" : "Aguardando atualização"}
               {lastAt !== null && ` · última consulta ${new Date(lastAt).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}
             </span>
           ) : (
@@ -552,6 +568,14 @@ function DiariaPage() {
         </div>
       </header>
 
+      {!hasCurrentSnapshot ? (
+        <main className="flex min-w-0 flex-1 items-center justify-center px-4 py-8" aria-live="polite">
+          <div className="panel-state w-full max-w-md rounded-xl p-5 text-center">
+            <p className="text-base font-semibold">{erro ? "Sincronização temporariamente indisponível" : "Carregando rotinas do turno…"}</p>
+            <p className="mt-2 break-words text-sm text-white/60">{erro || "Aguardando os registros do Listo. Os indicadores serão exibidos assim que a consulta for concluída."}</p>
+          </div>
+        </main>
+      ) : (<>
       <section aria-label="Indicadores do turno" className="flex-none px-3 pb-2.5 pt-2.5 sm:px-4 sm:pb-3 sm:pt-3 lg:px-6">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-[11px] font-semibold normal-case tracking-normal text-white/50 sm:text-xs sm:tracking-normal">
@@ -1018,6 +1042,7 @@ function DiariaPage() {
           onClose={() => setSelectedFloor(null)}
         />
       )}
+      </>)}
     </div>
   );
 }
