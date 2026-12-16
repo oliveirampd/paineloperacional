@@ -109,7 +109,7 @@ const report = {
 (async () => {
   const server = spawn(
     process.execPath,
-    ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "8080"],
+    [path.join(path.dirname(require.resolve("vite/package.json")), "bin/vite.js"), "--host", "127.0.0.1", "--port", "8080"],
     {
       cwd: root,
       stdio: ["ignore", "pipe", "pipe"],

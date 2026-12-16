@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const out = process.argv[2] || "/tmp/panel-access-visual";
 fs.mkdirSync(out, { recursive: true });
 const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script type="module">import R from '/@react-refresh';R.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;</script><script type="module" src="/tests/visual/entry.tsx"></script></body></html>`;
-const server = spawn(process.execPath,["node_modules/vite/bin/vite.js","--host","127.0.0.1","--port","8081"],{
+const server = spawn(process.execPath,[path.join(path.dirname(require.resolve("vite/package.json")), "bin/vite.js"),"--host","127.0.0.1","--port","8081"],{
   env:{...process.env,VITE_SUPABASE_URL:"https://qh-fixture.supabase.co",VITE_SUPABASE_PUBLISHABLE_KEY:"fixture-publishable-key"},stdio:["ignore","pipe","pipe"] });
 let logs=""; server.stdout.on("data",d=>logs+=d); server.stderr.on("data",d=>logs+=d);
 (async()=>{

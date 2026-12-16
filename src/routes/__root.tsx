@@ -84,11 +84,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "Painel de Higienização Terminal" },
       { property: "og:description", content: "Sistema de operações para higienização terminal de leitos hospitalares." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: "Painel de Higienização Terminal" },
       { name: "twitter:description", content: "Sistema de operações para higienização terminal de leitos hospitalares." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/606d75ca-9b55-4286-9504-91ae06c83add/id-preview-a1c92a84--62d1874f-b738-477e-aeca-607c6d6094cf.lovable.app-1784115717754.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/606d75ca-9b55-4286-9504-91ae06c83add/id-preview-a1c92a84--62d1874f-b738-477e-aeca-607c6d6094cf.lovable.app-1784115717754.png" },
     ],
     links: [
       {
