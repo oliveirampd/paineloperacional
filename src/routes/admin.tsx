@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -65,8 +66,9 @@ export function PanelAdministration() {
     } finally { setBusy(false); }
   }
 
-  return <main className="min-h-screen w-full min-w-0 bg-[#080a0d] px-4 py-8 text-slate-100 sm:py-16">
-    <section className="mx-auto w-full min-w-0 max-w-lg rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-8">
+  return <main className="panel-admin min-h-screen w-full min-w-0 bg-[#080a0d] px-4 py-8 text-slate-100 sm:py-16">
+    <section className="relative mx-auto w-full min-w-0 max-w-lg rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-8">
+      <ThemeToggle className="theme-admin" />
       <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-400">Administração</p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Disponibilidade do painel</h1>
       {checking ? <p role="status" className="mt-6 text-sm text-slate-400">Verificando acesso…</p> : config ? <>

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-6">
+      <ThemeToggle className="theme-corner" />
       <div className="max-w-xl w-full text-center space-y-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Higienização Terminal</h1>

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useEffect, useState, type ReactNode } from "react";
 import { UnavailableAmbient } from "./UnavailableAmbient";
 
@@ -10,6 +11,7 @@ type Availability = "checking" | "enabled" | "disabled" | "reconnecting";
 
 export function PanelUnavailable({ loading = false, reconnecting = false }: { loading?: boolean; reconnecting?: boolean }) {
   return <main className="panel-power-screen" aria-busy={loading || reconnecting} aria-live="polite">
+    {!loading && <ThemeToggle className="theme-corner" />}
     {!loading && !reconnecting && <UnavailableAmbient />}
     <div className={`panel-power-content ${loading || reconnecting ? "panel-power-checking" : "panel-power-off"}`}>
       <svg className="panel-power-symbol" viewBox="0 0 64 64" fill="none" aria-hidden="true">

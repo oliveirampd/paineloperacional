@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
@@ -63,7 +64,7 @@ function ControlPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="panel-control min-h-screen bg-background text-foreground">
       <header className="border-b border-border bg-card">
         <div className="max-w-[1400px] mx-auto px-6 py-4 flex items-center justify-between">
           <div>
@@ -146,7 +147,8 @@ function DischargeForm({ staff }: { staff: Staff[] }) {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="relative rounded-xl border border-border bg-card p-5">
+      <ThemeToggle className="theme-admin" />
       <h2 className="font-semibold mb-4">Nova / Atualizar Alta</h2>
       <div className="grid grid-cols-2 gap-3">
         <label className="col-span-1">
@@ -293,7 +295,7 @@ function ActiveDischarges({
               : null;
             return (
               <li key={d.id} className="py-3 flex flex-wrap items-center gap-3">
-                <div className="min-w-0 flex-1">
+                <div className="active-discharge min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     {d.priority && <span className="text-amber-500">★</span>}
                     <span className="font-semibold">Leito {d.bed_number}</span>
@@ -399,7 +401,7 @@ function StaffPanel({ staff, nowMs }: { staff: Staff[]; nowMs: number }) {
             <button
               type="button"
               onClick={() => setOpenId((v) => (v === s.id ? null : s.id))}
-              className="h-10 px-3 rounded-full border border-border bg-background text-sm hover:bg-accent flex items-center gap-2"
+              className="staff-choice h-10 px-3 rounded-full border border-border bg-background text-sm hover:bg-accent flex items-center gap-2"
             >
               <StatusDot status={s.status} />
               <span className="font-medium">{s.name}</span>
@@ -408,7 +410,7 @@ function StaffPanel({ staff, nowMs }: { staff: Staff[]; nowMs: number }) {
               </span>
             </button>
             {openId === s.id && (
-              <div className="absolute z-10 mt-1 w-52 rounded-lg border border-border bg-popover shadow-lg p-1">
+              <div className="staff-menu absolute z-10 mt-1 w-52 rounded-lg border border-border bg-popover shadow-lg p-1">
                 {STAFF_STATUSES.map((st) => (
                   <button
                     key={st}

@@ -28,7 +28,6 @@ import { PanelNav } from "@/components/PanelNav";
 import { SyncCounter } from "@/components/SyncCounter";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useActiveDischarges } from "@/hooks/useActiveDischarges";
-import { usePanelTheme } from "@/hooks/usePanelTheme";
 
 export const Route = createFileRoute("/diaria")({
   head: () => ({
@@ -125,7 +124,7 @@ const isAltaTerminal = (externalId: string | null) =>
 
 function DiariaPage() {
   const mainRef = useCarouselScroll<HTMLDivElement>();
-  const { isDark, themeClass, toggleTheme } = usePanelTheme();
+  // Both themes retain the original Quiet Operations tile palette.
   const { discharges, error: activeDischargesError } = useActiveDischarges();
   const [events, setEvents] = useState<DailyBedEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -534,7 +533,7 @@ function DiariaPage() {
   return (
     <div
       ref={mainRef}
-      className={`${themeClass} daily-panel-page scrollbar-hidden min-h-screen w-full max-w-full min-w-0 flex flex-col overflow-y-auto font-sans ${isDark ? "bg-[#050505]" : "bg-background"} text-foreground lg:h-screen lg:overflow-y-auto`}
+      className="dark panel-dark daily-panel-page scrollbar-hidden min-h-screen w-full max-w-full min-w-0 flex flex-col overflow-y-auto font-sans bg-[#050505] text-foreground lg:h-screen lg:overflow-y-auto"
     >
 
       <header className="panel-shell-header flex-none border-b border-white/10 px-3 py-2.5 sm:px-4 sm:py-3 lg:px-6">
@@ -551,7 +550,7 @@ function DiariaPage() {
               </span>
               Ao vivo
             </span>
-            <ThemeToggle isDark={isDark} onToggle={toggleTheme} compact />
+            <ThemeToggle />
             <span className="font-mono text-base font-semibold tabular-nums sm:text-lg lg:text-xl">{clock}</span>
           </div>
         </div>
@@ -711,7 +710,7 @@ function DiariaPage() {
                     <div className="text-[11px] font-semibold tracking-normal sm:text-xs" style={{ color: "var(--qh-text-secondary, " + blockTone + ")" }}>
                       {x.floor}{x.block}
                     </div>
-                    <strong className="mt-1 block text-base font-bold tabular-nums sm:text-lg" style={{ color: tone }}>
+                    <strong className="qh-signal-label mt-1 block text-base font-bold tabular-nums sm:text-lg" style={{ ["--signal-color" as string]: tone }}>
                       {x.pct}%
                     </strong>
                   </div>
@@ -871,7 +870,7 @@ function DiariaPage() {
         <Legenda color="oklch(0.5 0.02 260)" text="Sem rotinas registradas" />
         <Legenda color={ALTA_PARADA_COLOR} text="Alta parada" />
         <Legenda color={ALTA_EXECUCAO_COLOR} text="Alta em higienização" />
-        {erro && <span className="text-[oklch(0.7_0.18_25)] normal-case">{erro}</span>}
+        {erro && <span className="qh-error text-[oklch(0.7_0.18_25)] normal-case">{erro}</span>}
         {activeDischargesError && <span role="status" className="text-amber-200 normal-case">{activeDischargesError}</span>}
         {loading && <span className="normal-case">carregando…</span>}
       </div>
@@ -903,14 +902,14 @@ function DiariaPage() {
                 {g.beds.length} leitos
               </span>
               <span
-                className="text-sm lg:text-base font-semibold normal-case tracking-normal"
-                style={{ color: "oklch(0.72 0.16 235)" }}
+                className="qh-signal-label text-sm lg:text-base font-semibold normal-case tracking-normal"
+                style={{ ["--signal-color" as string]: "oklch(0.72 0.16 235)" }}
               >
                 {g.concorrenteRealizadas} concorrentes
               </span>
               <span
-                className="text-sm lg:text-base font-semibold normal-case tracking-normal"
-                style={{ color: "oklch(0.75 0.17 55)" }}
+                className="qh-signal-label text-sm lg:text-base font-semibold normal-case tracking-normal"
+                style={{ ["--signal-color" as string]: "oklch(0.75 0.17 55)" }}
               >
                 {g.camareiraRealizadas} camareiras
               </span>
@@ -991,7 +990,7 @@ function DiariaPage() {
                             floor={floor}
                             events={eventsForMap(b.n)}
                             altaStatus={altaByBed.get(b.n)}
-                            isDark={isDark}
+                            isDark
                             highlighted={highlightedBed === b.n}
                             justCompleted={recentlyCompletedBeds.has(b.n)}
                             onSelect={() => setSelectedBed({ bed: b.n, events: byBed.get(b.n) })}
@@ -1236,8 +1235,8 @@ function FloorDetailSheet({
         <div className="flex items-start justify-between gap-3">
           <div>
             <div
-              className="text-xs font-semibold normal-case tracking-normal"
-              style={{ color: BLOCK_COLOR[block] }}
+              className="qh-signal-label text-xs font-semibold normal-case tracking-normal"
+              style={{ ["--signal-color" as string]: BLOCK_COLOR[block] }}
             >
               Bloco {block}
             </div>
@@ -1314,7 +1313,7 @@ function FloorMetric({
         background: "var(--qh-surface, " + colorWash(color, 0.08) + ")",
       }}
     >
-      <div className="text-xs font-semibold normal-case tracking-normal" style={{ color }}>
+      <div className="qh-signal-label text-xs font-semibold normal-case tracking-normal" style={{ ["--signal-color" as string]: color }}>
         {label}
       </div>
       <div className="mt-1 text-xl font-bold tabular-nums">{value}</div>
@@ -1345,7 +1344,7 @@ function DetailRow({
         background: "var(--qh-surface, " + color.replace(")", " / 0.08)") + ")",
       }}
     >
-      <div className="flex items-center gap-1.5 text-xs font-semibold normal-case" style={{ color }}>
+      <div className="qh-signal-label flex items-center gap-1.5 text-xs font-semibold normal-case" style={{ ["--signal-color" as string]: color }}>
         {icon}
         {label}
       </div>

@@ -84,6 +84,11 @@ let logs=""; server.stdout.on("data",d=>logs+=d); server.stderr.on("data",d=>log
       if([320,1920].includes(width))await p.screenshot({path:path.join(out,`unavailable-${width}.png`)});
     }
     await p.emulateMedia({reducedMotion:"reduce"});assert.equal(await p.locator(".panel-power-symbol").evaluate(el=>getComputedStyle(el).animationName),"none");
+    // MediaQueryList dispatches its change event asynchronously.
+    await p.waitForFunction(() => {
+      const el = document.querySelector(".panel-power-ambient");
+      return el.getContext("2d").getImageData(0, 0, el.width, el.height).data.every(v => v === 0);
+    }, undefined, { timeout: 1500 });
     assert(await ambient.evaluate(el=>el.getContext("2d").getImageData(0,0,el.width,el.height).data.every(v=>v===0)),"Reduced motion must stop and clear the ambient effect");
     await p.waitForTimeout(5200);assert.equal(dataReads,countAfterOff);
     config.enabled=true;

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -40,6 +41,7 @@ export function OperatorGate({ children }: { children: ReactNode }) {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8 text-foreground">
+      <ThemeToggle className="theme-corner" />
       <form onSubmit={(event) => void signIn(event)} className="w-full max-w-sm space-y-4 rounded-xl border border-border bg-card p-5">
         <h1 className="text-xl font-semibold">Acesso do operador</h1>
         <p className="text-sm text-muted-foreground">Entre com a conta autorizada para alterar o painel.</p>

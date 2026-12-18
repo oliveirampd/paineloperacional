@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { PausedBedsSection } from "@/components/PausedBedsSection";
 import { averageDirtyVacancyMinutes, isBedForTerminalCounts } from "@/lib/listoCycleTiming";
 import {
@@ -494,6 +495,7 @@ function TvPage() {
           <a href="/control" className="inline-flex min-h-9 items-center rounded-md border border-white/20 px-2 text-[11px] text-white/75 sm:text-xs">
             Acesso do operador
           </a>
+          <ThemeToggle />
         </div>
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5 sm:gap-3 lg:justify-end lg:gap-4">
           <span
@@ -665,7 +667,7 @@ function RecentCompletions({ rows, staffMap, period, open, onOpenChange }: {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/70" />
-        <Dialog.Content className="dark fixed left-1/2 top-1/2 z-[81] flex max-h-[85dvh] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#29313a] bg-[#12161b] text-[#f0f3f6] shadow-xl focus:outline-none" style={{ width: "min(36rem, calc(100% - 24px))" }}>
+        <Dialog.Content className="panel-completions dark fixed left-1/2 top-1/2 z-[81] flex max-h-[85dvh] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#29313a] bg-[#12161b] text-[#f0f3f6] shadow-xl focus:outline-none" style={{ width: "min(36rem, calc(100% - 24px))" }}>
           <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#29313a] p-4">
             <div className="min-w-0">
               <Dialog.Title className="text-base font-semibold">Finalizados recentes</Dialog.Title>
@@ -955,8 +957,8 @@ function TerminalBedsPanel({
                   <span className="hidden sm:inline">Bloco </span>{label}
                 </span>
                 <span
-                  className="font-bold tabular-nums"
-                  style={{ color: value > 0 ? KIND_COLOR.parada : "var(--qh-text-muted)" }}
+                  className="qh-signal-label font-bold tabular-nums"
+                  style={{ ["--signal-color" as string]: value > 0 ? KIND_COLOR.parada : "var(--qh-text-muted)" }}
                 >
                   {value}
                 </span>
@@ -1492,8 +1494,8 @@ function StaffPanel({
             >
               <span className="font-semibold text-white/55">{label}</span>
               <span
-                className="font-bold tabular-nums"
-                style={{ color: value > 0 ? "oklch(0.72 0.17 155)" : "var(--qh-text-muted)" }}
+                className="qh-signal-label font-bold tabular-nums"
+                style={{ ["--signal-color" as string]: value > 0 ? "oklch(0.72 0.17 155)" : "var(--qh-text-muted)" }}
               >
                 {value}
               </span>
