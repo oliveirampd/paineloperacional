@@ -15,7 +15,7 @@ with sync_playwright() as pw:
         args=["--no-sandbox"],
     )
     for route, cards in [
-        ("tv", ".tv-terminal-bed-card,.tv-staff-row-in,.panel-status-row"),
+        ("tv", ".tv-terminal-bed-card"),
         ("diaria", ".qh-daily-bed"),
     ]:
         p = b.new_page(
@@ -28,6 +28,11 @@ with sync_playwright() as pw:
         p.goto(base + route)
         p.locator(cards).first.wait_for()
         t = p.locator(".panel-theme-toggle")
+        themed = p.locator(
+            ".tv-staff-row-in, .panel-status-row, .tv-live-indicator"
+            if route == "tv"
+            else ".daily-live-indicator"
+        )
         for w in (320, 375, 390, 430, 768, 1024, 1366, 1920):
             p.set_viewport_size(
                 {
@@ -42,11 +47,17 @@ with sync_playwright() as pw:
             p.wait_for_timeout(100)
             header = p.locator("header").bounding_box()
             before = p.locator(cards).evaluate_all(inspect)
+            light = themed.evaluate_all(inspect)
+            assert len(light) >= (3 if route == "tv" else 1)
             reads = p.evaluate("window.__qualityReads")
             t.tap()
             assert p.evaluate("localStorage.getItem('painel:theme')") == "dark"
             p.wait_for_timeout(110)
             assert p.locator(cards).evaluate_all(inspect) == before, (route, w)
+            dark = themed.evaluate_all(inspect)
+            assert len(dark) == len(light)
+            for (rect, *original), (new_rect, *current) in zip(light, dark):
+                assert rect == new_rect and original != current, (route, w, rect)
             assert p.locator("header").bounding_box() == header
             t.tap()
             assert p.evaluate("window.__qualityReads") == reads

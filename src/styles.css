@@ -499,10 +499,9 @@
   }
 }
 
-/* Quiet Operations. Re-bind the original tokens at each operational boundary
-   so that descendants and color-mix never inherit the structural palette. */
+/* Only the active bed cards and the daily map keep their own dark palette. */
 .tv-terminal-page, .dark.daily-panel-page,
-.tv-terminal-bed-card, .tv-staff-row-in, .panel-status-row, .qh-daily-bed {
+.tv-terminal-bed-card, .qh-daily-bed {
   --qh-bg: oklch(0.16183 0.00802 248.32); /* #0B0E11 */
   --qh-surface: oklch(0.19826 0.01184 254.11); /* #12161B */
   --qh-surface-raised: oklch(0.22833 0.01387 253.11); /* #181D23 */
@@ -513,7 +512,8 @@
   --qh-text-secondary: oklch(0.78526 0.01856 253.37); /* #B1BAC5 */
   --qh-text-muted: oklch(0.66481 0.02499 252.26); /* #8995A3 */
 }
-.tv-terminal-bed-card, .tv-staff-row-in, .panel-status-row, .qh-daily-bed {
+.tv-terminal-bed-card, .qh-daily-bed,
+:root[data-panel-theme="dark"] :is(.tv-staff-row-in, .panel-status-row) {
   --color-border: var(--original-border);
   color: var(--qh-text);
   color-scheme: dark;
@@ -641,6 +641,7 @@
 .tv-terminal-page .qh-overdue-label { color: oklch(0.86 0.13 25); font-weight: 600; }
 .tv-terminal-page .qh-bed-status { font-weight: 600; }
 .tv-terminal-page .panel-critical-badge { top: -7px; right: 6px; font-size: 11px; line-height: 14px; }
+.tv-terminal-page .staff-activity { color: var(--qh-accent); }
 .tv-terminal-page .tv-staff-row-in {
   background: var(--qh-surface);
   background: color-mix(in srgb, var(--qh-accent) 14%, var(--qh-surface));
@@ -861,7 +862,29 @@
   & .panel-shell-header :is(.panel-theme-toggle, a[href="/control"]):hover,
   & .panel-control header :is(button,a):hover { background: var(--hsl-blue); }
   & .panel-shell-header :is(a,button):focus-visible { outline-color: white; }
-  & .panel-shell-header .tv-live-indicator { background: var(--hsl-ink); border-color: var(--qh-border); }
+  & .panel-shell-header :is(.tv-live-indicator, .daily-live-indicator) {
+    color: var(--hsl-navy);
+    background: var(--hsl-surface);
+    border-color: var(--hsl-surface);
+    border-radius: 999px;
+  }
+  /* The daily header has no spare inline space on narrow screens. */
+  & .panel-shell-header .daily-live-indicator {
+    position: relative;
+    isolation: isolate;
+    background: transparent;
+  }
+  & .daily-live-indicator::before {
+    content: "";
+    position: absolute;
+    inset: -4px -6px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--hsl-surface);
+  }
+  @media (max-width: 639px) {
+    & .daily-live-indicator::before { inset-inline: -3px; }
+  }
   & .panel-shell-header .qh-sync-counter { color: white; }
   & :is(.theme-corner, .theme-admin) {
     background: white;
@@ -888,7 +911,34 @@
   & :is(h1,h2):not(header *, .panel-status-row *) { color: var(--hsl-navy); }
   & .panel-control header :is(button,a) { border-color: rgb(255 255 255 / 60%); color: white; }
   & .panel-control header :is(button,a):focus-visible { outline-color: white; }
-  & .tv-terminal-page .paused-strip-trigger :is(span,svg)[class*="text-[#"] { color: var(--hsl-muted); }
+  & .tv-terminal-page .tv-staff-row-in {
+    --staff-overdue: var(--color-red-800);
+    background-color: color-mix(in srgb, var(--qh-accent) 8%, var(--hsl-surface));
+  }
+  & .tv-staff-row-in .staff-activity {
+    color: color-mix(in srgb, var(--qh-accent) 38%, var(--hsl-ink));
+  }
+  & .tv-staff-row-in .qh-overdue-label { color: var(--staff-overdue); }
+  & .tv-staff-row-in .staff-progress-track { background: var(--hsl-divider); }
+
+  & .paused-strip {
+    --paused-warning: var(--color-red-800);
+    --paused-complete: var(--color-emerald-800);
+  }
+  & .tv-terminal-page .paused-strip-content { border-color: var(--hsl-divider); }
+  & .paused-strip .panel-paused-table-head { color: var(--hsl-brand); }
+  & .paused-strip .panel-status-row .qh-service-order {
+    background: var(--hsl-surface);
+    color: var(--hsl-ink);
+    border-color: var(--hsl-control);
+  }
+  & .paused-strip .qh-service-order:focus,
+  & .paused-strip .qh-complete:focus-visible {
+    outline: 2px solid var(--hsl-focus);
+    outline-offset: 1px;
+  }
+  & .paused-strip .qh-complete:hover { --paused-complete: var(--color-emerald-950); }
+  & .tv-terminal-page .paused-strip-trigger :where(span,svg)[class*="text-[#"] { color: var(--hsl-muted); }
   & .tv-terminal-page .paused-strip-trigger .font-semibold { color: var(--hsl-navy); }
   & .tv-terminal-page .paused-strip-trigger:hover { background: var(--hsl-raised); }
   & .tv-terminal-page :is(.paused-strip-trigger,[aria-haspopup="dialog"]):focus-visible {

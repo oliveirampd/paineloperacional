@@ -543,7 +543,7 @@ function DiariaPage() {
             <PanelNav />
           </div>
           <div className="flex min-w-0 items-center gap-1.5 text-[11px] sm:gap-4 sm:text-xs">
-            <span className="inline-flex items-center gap-1 font-semibold normal-case tracking-normal text-white/50 sm:gap-1.5">
+            <span className="daily-live-indicator inline-flex items-center gap-1 font-semibold normal-case tracking-normal text-white/50 sm:gap-1.5">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />

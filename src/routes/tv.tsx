@@ -1156,7 +1156,7 @@ function BedsPanel({
           className="shrink-0 rounded-[3px] border px-1 py-px text-xs lg:text-xs font-semibold normal-case tracking-normal"
           style={{
             borderColor: "oklch(0.7 0.2 25 / 0.5)",
-            color: "oklch(0.78 0.19 25)",
+            color: "var(--paused-warning, oklch(0.78 0.19 25))",
           }}
         >
           mais antigo
@@ -1432,7 +1432,7 @@ function CompleteButton({ dischargeId }: { dischargeId: string }) {
       className="qh-complete inline-flex h-11 w-11 items-center justify-center rounded-md border transition-colors disabled:opacity-40"
       style={{
         borderColor: "oklch(0.55 0.15 155 / 0.5)",
-        color: "oklch(0.72 0.16 150)",
+        color: "var(--paused-complete, oklch(0.72 0.16 150))",
         background: "oklch(0.72 0.16 150 / 0.12)",
       }}
     >
@@ -1543,7 +1543,7 @@ function StaffPanel({
                           <span
                             className="font-mono tabular-nums text-xs"
                             style={{
-                              color: overTarget ? "oklch(0.78 0.14 25)" : "currentColor",
+                              color: overTarget ? "var(--staff-overdue, oklch(0.78 0.14 25))" : "currentColor",
                             }}
                           >
                             {formatElapsed(start, nowMs)}
@@ -1556,7 +1556,7 @@ function StaffPanel({
                     </div>
                     {pct != null && (
                       <div>
-                        <div className="h-1 w-full rounded-full bg-white/10 overflow-hidden">
+                        <div className="staff-progress-track h-1 w-full rounded-full bg-white/10 overflow-hidden">
                           <div
                             className="h-full rounded-full transition-[width] duration-400 ease-out"
                             style={{
@@ -1586,14 +1586,8 @@ function StaffPanel({
 function StatusPill({ kind }: { kind: StaffActivity }) {
   const label =
     kind === "desmontando" ? "Desmontando" : kind === "em_alta" ? "Em Alta" : "Disponível";
-  const color =
-    kind === "desmontando"
-      ? "oklch(0.8 0.15 300)"
-      : kind === "em_alta"
-        ? "oklch(0.75 0.15 245)"
-        : "oklch(0.7 0.02 265)";
   return (
-    <span className="normal-case tracking-normal text-xs font-semibold" style={{ color }}>
+    <span className="staff-activity normal-case tracking-normal text-xs font-semibold">
       {label}
     </span>
   );
