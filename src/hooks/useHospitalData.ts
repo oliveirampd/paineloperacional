@@ -6,10 +6,14 @@ import { fetchPages } from "@/lib/fetchPages";
 
 const PAGE_SIZE = 500;
 
+// Shared with the Terminal so realtime updates and the paginated read use the same window.
+export const RECENT_COMPLETION_HOURS = 36;
+export const recentCompletionCutoff = (nowMs: number) => nowMs - RECENT_COMPLETION_HOURS * 60 * 60_000;
+
 async function fetchAllDischarges(): Promise<Discharge[]> {
   // Covers the current BRT shift (including overnight), recent completions and
   // dismantling reconciliation. Older bed history is read on demand separately.
-  const cutoff = new Date(Date.now() - 36 * 60 * 60_000).toISOString();
+  const cutoff = new Date(recentCompletionCutoff(Date.now())).toISOString();
   return fetchPages<Discharge>((from, to) =>
     supabase.from("discharges").select("*")
       .or(`status.neq.completed,completed_at.is.null,completed_at.gte.${cutoff}`)

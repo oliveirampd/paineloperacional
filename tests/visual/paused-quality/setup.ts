@@ -6,6 +6,23 @@ const page=location.pathname.includes('diaria')?'/diaria':'/tv';
 const NativeDate=Date;
 class FixedDate extends NativeDate { constructor(...args:any[]){super(...(args.length?args:[fixture.NOW]) as [any]);} static now(){return fixture.NOW;} }
 window.Date=FixedDate as DateConstructor;
+if (scenario === 'cross-shift') {
+  const original = fixture.discharges.find(row => row.external_id?.startsWith('snapshot:last-completed:'))!;
+  const add = (name: string, hoursAgo: number, unit = 'BLOCO D 11 ANDAR') => {
+    const id = String(fixture.discharges.length);
+    const prefix = name.startsWith('Box') ? 'listo:box:' : 'snapshot:last-completed:';
+    fixture.discharges.push({
+      ...original, id: 'extra-' + id, bed_number: name, unit, external_id: prefix + 'extra-' + id,
+      completed_at: new Date(fixture.NOW - hoursAgo * 3600000).toISOString(),
+    });
+  };
+  add('Leito 1114', 4);
+  add('Leito 1114', 9); // Same location, older completion.
+  add('Box 69', 17, 'BLOCO C 3 ANDAR');
+  add('Leito 1118', 36);
+  add('Leito 1119', 37);
+  add('Leito 1120', -1);
+}
 class FixtureSocket extends EventTarget {
  static CONNECTING=0;static OPEN=1;static CLOSING=2;static CLOSED=3;
  CONNECTING=0;OPEN=1;CLOSING=2;CLOSED=3;readyState=0;binaryType='blob';bufferedAmount=0;url:string;protocol='';extensions='';

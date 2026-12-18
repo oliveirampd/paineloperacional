@@ -25,7 +25,7 @@ import { AutoScroll } from "@/components/AutoScroll";
 import { isTerminalActivityTimedOut } from "@/lib/terminalActivityTimeout";
 import { describeTerminalSyncNotice } from "@/lib/terminalSyncNotice";
 
-import { useHospitalData } from "@/hooks/useHospitalData";
+import { RECENT_COMPLETION_HOURS, recentCompletionCutoff, useHospitalData } from "@/hooks/useHospitalData";
 import { useTerminalSyncHealth } from "@/hooks/useTerminalSyncHealth";
 import { useNow } from "@/hooks/useNow";
 import {
@@ -101,14 +101,8 @@ const isExcluded = (d: Discharge) =>
 const isCuidadoUnit = (d: Discharge) => /BLOCO\s+[DE]\s+0?[78]/i.test(d.unit || "");
 
 // Turno atual em Brasília: manhã 06:20–13:40, tarde 13:40–22:00, noite 22:00–06:20.
-// "Altas concluídas" usa o início do turno em curso como corte — reseta sozinho a
-// cada troca de turno (bate com a operação real), em vez de só à meia-noite.
+// A média de vago sujo continua limitada ao turno, independentemente dos finalizados.
 type Turno = "manha" | "tarde" | "noite";
-const TURNO_LABEL: Record<Turno, string> = {
-  manha: "Turno 06:20–13:40",
-  tarde: "Turno 13:40–22:00",
-  noite: "Turno 22:00–06:20",
-};
 function turnoAtualBRT(nowMs: number): { label: Turno; startMs: number } {
   const wall = new Date(nowMs - 3 * 60 * 60 * 1000); // campo de parede em horário de Brasília
   const minutos = wall.getUTCHours() * 60 + wall.getUTCMinutes();
@@ -426,15 +420,15 @@ function TvPage() {
 
   const recentCompleted = useMemo(() => {
     const latestByBed = new Map<string, Discharge>();
+    const cutoff = recentCompletionCutoff(now);
     const candidates = discharges
-      .filter(
-        (d) =>
-          !isExcluded(d) &&
-          isTerminalDisplayLocation(d) &&
-          !!d.completed_at &&
-          new Date(d.completed_at).getTime() >= turnoAtual.startMs &&
-          (isLastCompletedSnapshot(d) || (isTerminalBox(d) && d.status === "completed")),
-      )
+      .filter((d) => {
+        if (!d.completed_at || isExcluded(d) || !isTerminalDisplayLocation(d)) return false;
+        const completedBox = isTerminalBox(d) && d.status === "completed";
+        if (!isLastCompletedSnapshot(d) && !completedBox) return false;
+        const completed = Date.parse(d.completed_at);
+        return completed >= cutoff && completed <= now;
+      })
       .sort(
         (a, b) =>
           new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime(),
@@ -445,7 +439,7 @@ function TvPage() {
       if (!latestByBed.has(key)) latestByBed.set(key, d);
     }
     return Array.from(latestByBed.values());
-  }, [discharges, turnoAtual.startMs]);
+  }, [discharges, now]);
 
   const emExecucaoPorBloco = useMemo(() => {
     let de = 0;
@@ -583,7 +577,7 @@ function TvPage() {
           staffMap={staffMap}
           flashVersions={flashVersions}
           entryVersions={entryVersions}
-          completionsControl={<RecentCompletions rows={recentCompleted} staffMap={staffMap} period={TURNO_LABEL[turnoAtual.label]} open={finalizedOpen} onOpenChange={setFinalizedOpen} />}
+          completionsControl={<RecentCompletions rows={recentCompleted} staffMap={staffMap} open={finalizedOpen} onOpenChange={setFinalizedOpen} />}
           autoScrollPaused={finalizedOpen}
           onSelect={(discharge, originRect) => {
             setSelectedCardRect(originRect);
@@ -653,10 +647,17 @@ function TvPage() {
   );
 }
 
-function RecentCompletions({ rows, staffMap, period, open, onOpenChange }: {
+const completionTime = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function RecentCompletions({ rows, staffMap, open, onOpenChange }: {
   rows: Discharge[];
   staffMap: Map<string, Staff>;
-  period: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -671,15 +672,20 @@ function RecentCompletions({ rows, staffMap, period, open, onOpenChange }: {
           <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#29313a] p-4">
             <div className="min-w-0">
               <Dialog.Title className="text-base font-semibold">Finalizados recentes</Dialog.Title>
-              <Dialog.Description className="mt-1 text-xs text-[#b1bac5]">{period} · última conclusão disponível por leito/box ({rows.length})</Dialog.Description>
+              <Dialog.Description className="mt-1 text-xs text-[#b1bac5]">
+                Últimas {RECENT_COMPLETION_HOURS} horas · Todos os turnos<br />
+                Última conclusão disponível por leito ou box, no horário de Brasília.
+              </Dialog.Description>
             </div>
             <Dialog.Close aria-label="Fechar finalizados" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#29313a] hover:bg-white/10"><X className="h-4 w-4" /></Dialog.Close>
           </div>
-          <ul className="min-h-0 overflow-y-auto overscroll-contain px-4 py-2" aria-label="Conclusões do turno">
-            {rows.length === 0 ? <li className="py-4 text-sm text-[#b1bac5]">Nenhuma higiene finalizada neste turno.</li> : rows.map((d) => (
+          <ul className="min-h-0 overflow-y-auto overscroll-contain px-4 py-2" aria-label="Conclusões de todos os turnos">
+            {rows.length === 0 ? <li className="py-4 text-sm text-[#b1bac5]">Nenhuma higiene finalizada nas últimas {RECENT_COMPLETION_HOURS} horas.</li> : rows.map((d) => (
               <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-[#29313a] py-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)]">
                 <span className="min-w-0 break-words font-semibold">{d.bed_number}</span>
-                <time className="font-mono tabular-nums text-emerald-200">{formatClockTime(d.completed_at!)}</time>
+                <time dateTime={d.completed_at!} className="whitespace-nowrap font-mono tabular-nums text-emerald-200">
+                  {completionTime.format(Date.parse(d.completed_at!))}
+                </time>
                 <span className="col-span-2 min-w-0 break-words text-[#b1bac5] sm:col-span-1">{d.assigned_staff_id ? staffMap.get(d.assigned_staff_id)?.name ?? "Não informado" : "Não informado"}</span>
               </li>
             ))}
