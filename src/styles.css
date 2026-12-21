@@ -499,7 +499,7 @@
   }
 }
 
-/* Only the active bed cards and the daily map keep their own dark palette. */
+/* Original Quiet Operations tokens, with light overrides scoped to the cards below. */
 .tv-terminal-page, .dark.daily-panel-page,
 .tv-terminal-bed-card, .qh-daily-bed {
   --qh-bg: oklch(0.16183 0.00802 248.32); /* #0B0E11 */
@@ -673,9 +673,91 @@
 .dark.daily-panel-page .qh-floor-button { border-left-width: 3px; font-family: inherit; font-weight: 600; }
 .dark.daily-panel-page .qh-daily-bed {
   border-radius: 6px; font-family: inherit; font-size: 13px;
+  background-color: var(--tile-surface, var(--qh-surface-raised));
+  color: var(--tile-ink, var(--qh-text));
+  border-color: var(--tile-border, var(--qh-border));
+  gap: 4px;
 }
-.dark.daily-panel-page .animate-bed-blink { animation: none; }
-/* KPIs and terminal-highlighting icons keep their existing single cycle. */
+.daily-number { display: flex; align-items: center; gap: 2px; }
+.daily-repeat { font-size: 10px; color: var(--repeat-color, #f5cf69); }
+.daily-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: calc(100% - 6px);
+  height: 20px;
+  gap: 2px;
+}
+.daily-slot {
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: var(--slot-empty, var(--qh-surface));
+}
+/* Filters hide only the unselected side. Its animation keeps its timeline. */
+.daily-pair[data-filter="concorrente"] [data-routine="camareira"],
+.daily-pair[data-filter="camareira"] [data-routine="concorrente"] {
+  visibility: hidden;
+}
+.daily-empty-mark {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--dash, #8995a3);
+}
+.daily-slot[data-routine="concorrente"] {
+  --routine-fill: #007bb8;
+  --routine-ink: #5ac7f5;
+  --routine-wash: #153549;
+}
+.daily-slot[data-routine="camareira"] {
+  --routine-fill: #b86b24;
+  --routine-ink: #ffb56a;
+  --routine-wash: #452f21;
+}
+.daily-slot[data-state="in_progress"] {
+  background: var(--routine-wash);
+  color: var(--routine-ink);
+}
+.daily-slot[data-state="completed"] {
+  background: var(--routine-fill);
+  color: white;
+}
+.dark.daily-panel-page .qh-daily-bed[data-alta] {
+  --tile-ink: white;
+  --tile-border: var(--tile-surface);
+  gap: 2px;
+}
+.qh-daily-bed[data-alta="waiting_cleaning"] { --tile-surface: var(--bed-waiting, #855918); }
+.qh-daily-bed[data-alta="in_progress"] { --tile-surface: var(--bed-cleaning, #20593f); }
+.daily-alta-label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 12px;
+  text-align: center;
+  text-wrap: balance;
+  width: 100%;
+}
+:root:not([data-panel-theme="dark"]) .daily-panel-page {
+  & .qh-daily-bed:not([data-alta]) {
+    --tile-ink: var(--hsl-ink);
+    --tile-surface: #eef1f4;
+    --tile-border: #cbd5e1;
+    --slot-empty: #e5eaf0;
+    --dash: #788594;
+    --repeat-color: #825300;
+  }
+  & .daily-slot[data-routine="concorrente"] {
+    --routine-wash: #e1f2fa;
+    --routine-ink: var(--routine-fill);
+  }
+  & .daily-slot[data-routine="camareira"] {
+    --routine-wash: #fff0df;
+    --routine-ink: var(--routine-fill);
+  }
+  & .qh-daily-bed:focus-visible { outline-color: var(--hsl-focus); }
+}
+
+/* Keep the existing KPI motion separate from the continuous routine icons. */
 .dark.daily-panel-page :is(.animate-sweep, .animate-linen) { animation-duration: 1800ms; animation-iteration-count: 1; }
 
 @keyframes qh-concurrent-working {
@@ -683,8 +765,8 @@
   50% { transform: translateX(1.5px) rotate(8deg); }
 }
 @keyframes qh-linen-working {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-1.5px); }
+  0%, 100% { transform: translateY(1px); }
+  50% { transform: translateY(-1px); }
 }
 .dark.daily-panel-page .qh-daily-bed .animate-sweep.qh-daily-work-icon {
   transform-origin: center;
@@ -707,8 +789,8 @@
 .tv-terminal-page .bed-detail-dialog :is(h2,h3,.font-semibold) { color: var(--qh-text); }
 .tv-terminal-page .bed-detail-dialog section:first-child { border-left: 3px solid var(--bed-accent); }
 @media (hover: hover) and (pointer: fine) {
-  .tv-terminal-page .panel-status-row:hover,
-  .dark.daily-panel-page .qh-daily-bed:hover { background-color: var(--qh-surface-hover); }
+  .tv-terminal-page .panel-status-row:hover { background-color: var(--qh-surface-hover); }
+  .dark.daily-panel-page .qh-daily-bed:hover { border-color: var(--hsl-cyan); }
   .tv-terminal-page .tv-terminal-bed-card[role="button"]:hover {
     background-color: color-mix(in srgb, var(--qh-accent) 41%, var(--qh-surface));
     border-color: color-mix(in srgb, var(--qh-accent) 35%, var(--qh-border));
@@ -752,7 +834,6 @@
   overflow-wrap: anywhere;
 }
 .tv-terminal-page .panel-status-row .line-clamp-2 { display: block; -webkit-line-clamp: unset; }
-.dark.daily-panel-page .qh-daily-bed > .absolute { top: -8px; }
 @media (pointer: coarse) {
   :is(.tv-terminal-page, .dark.daily-panel-page) button { min-width: 44px; }
 }
@@ -911,15 +992,48 @@
   & :is(h1,h2):not(header *, .panel-status-row *) { color: var(--hsl-navy); }
   & .panel-control header :is(button,a) { border-color: rgb(255 255 255 / 60%); color: white; }
   & .panel-control header :is(button,a):focus-visible { outline-color: white; }
-  & .tv-terminal-page .tv-staff-row-in {
-    --staff-overdue: var(--color-red-800);
-    background-color: color-mix(in srgb, var(--qh-accent) 8%, var(--hsl-surface));
+  /* Solid operational surfaces. Amber is darkened just enough for white labels. */
+  --bed-waiting: #a36a10;
+  --bed-cleaning: #287957;
+  --bed-waiting-accent: #e8b34e;
+  --bed-cleaning-accent: #65bf92;
+
+  & [data-bed-state="parada"] {
+    --card-fill: var(--bed-waiting);
+    --card-edge: var(--bed-waiting-accent);
   }
-  & .tv-staff-row-in .staff-activity {
-    color: color-mix(in srgb, var(--qh-accent) 38%, var(--hsl-ink));
+  & [data-bed-state="caminho"] { --card-fill: #236c9f; --card-edge: #53b6e9; }
+  & [data-bed-state="execucao"] {
+    --card-fill: var(--bed-cleaning);
+    --card-edge: var(--bed-cleaning-accent);
   }
+  & [data-bed-state="desmontagem"] { --card-fill: #705297; --card-edge: #cbb0f3; }
+
+  /* Staff activity has its own semantics, independent of the bed status. */
+  & .tv-staff-row-in[data-activity="em_alta"] { --card-fill: #32658a; }
+  & .tv-staff-row-in[data-activity="desmontando"] { --card-fill: #655281; }
+  & .tv-staff-row-in[data-activity="disponivel"] { --card-fill: #536679; }
+  & .tv-terminal-page :is(.tv-terminal-bed-card, .tv-staff-row-in) {
+    --qh-text: white;
+    --qh-text-secondary: white;
+    --qh-text-muted: white;
+    --bed-label: white;
+    --staff-overdue: #ffdfdd;
+    color: white;
+    background-color: var(--card-fill);
+    border-color: var(--card-fill);
+    border-left-color: var(--card-edge, var(--qh-accent));
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .tv-terminal-page .tv-terminal-bed-card[role="button"]:hover {
+      background-color: color-mix(in srgb, var(--card-fill) 92%, var(--hsl-ink));
+      border-color: var(--card-edge);
+    }
+  }
+  & .tv-staff-row-in .staff-activity { color: white; }
   & .tv-staff-row-in .qh-overdue-label { color: var(--staff-overdue); }
-  & .tv-staff-row-in .staff-progress-track { background: var(--hsl-divider); }
+  & .tv-staff-row-in .staff-progress-track,
+  & .tv-terminal-bed-card .tv-card-progress-track { background-color: rgb(0 0 0 / 28%); }
 
   & .paused-strip {
     --paused-warning: var(--color-red-800);

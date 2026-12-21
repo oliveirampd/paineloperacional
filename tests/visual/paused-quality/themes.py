@@ -33,7 +33,7 @@ with sync_playwright() as pw:
             if route == "tv"
             else ".daily-live-indicator"
         )
-        for w in (320, 375, 390, 430, 768, 1024, 1366, 1920):
+        for w in (320, 360, 375, 390, 430, 768, 1024, 1366, 1920):
             p.set_viewport_size(
                 {
                     "width": w,
@@ -53,7 +53,12 @@ with sync_playwright() as pw:
             t.tap()
             assert p.evaluate("localStorage.getItem('painel:theme')") == "dark"
             p.wait_for_timeout(110)
-            assert p.locator(cards).evaluate_all(inspect) == before, (route, w)
+            after = p.locator(cards).evaluate_all(inspect)
+            assert len(before) == len(after) > 0
+            for (rect, *original), (new_rect, *current) in zip(before, after):
+                assert rect == new_rect and original != current, (route, w, rect)
+                # A theme switch may recolor cards but must preserve their icons and motion.
+                assert [item[6] for item in original] == [item[6] for item in current]
             dark = themed.evaluate_all(inspect)
             assert len(dark) == len(light)
             for (rect, *original), (new_rect, *current) in zip(light, dark):

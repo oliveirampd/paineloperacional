@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   BrushCleaning,
   BedDouble,
@@ -7,10 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-  User,
-  UserRound,
-  Baby,
-  Radiation,
   Search,
   XCircle,
 } from "lucide-react";
@@ -124,7 +120,6 @@ const isAltaTerminal = (externalId: string | null) =>
 
 function DiariaPage() {
   const mainRef = useCarouselScroll<HTMLDivElement>();
-  // Both themes retain the original Quiet Operations tile palette.
   const { discharges, error: activeDischargesError } = useActiveDischarges();
   const [events, setEvents] = useState<DailyBedEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -242,9 +237,7 @@ function DiariaPage() {
     return m;
   }, [eventsFiltered]);
 
-  // Sinalização de alta no mapa: leito com alta parada fica vermelho, leito com
-  // alta já em higienização (limpeza terminal) fica verde — só isso, sem números
-  // novos lá em cima, é sinal visual mesmo. Paradas têm prioridade sobre execução.
+  // A alta parada mantém prioridade sobre execução no mapa.
   const altaByBed = useMemo(() => {
     const m = new Map<string, "waiting_cleaning" | "in_progress">();
     for (const d of discharges) {
@@ -481,14 +474,6 @@ function DiariaPage() {
       };
     })
     .filter((group) => group.beds.length > 0);
-
-  function eventsForMap(bed: string) {
-    const current = byBed.get(bed);
-    if (!current || routineFilter === "all") return current;
-    return routineFilter === "concorrente"
-      ? { concorrente: current.concorrente }
-      : { camareira: current.camareira };
-  }
 
   function focusBed(event: React.FormEvent) {
     event.preventDefault();
@@ -869,7 +854,7 @@ function DiariaPage() {
         <LegendaSplit text="Concorrente + Camareira concluídas" />
         <Legenda color="oklch(0.5 0.02 260)" text="Sem rotinas registradas" />
         <Legenda color={ALTA_PARADA_COLOR} text="Alta parada" />
-        <Legenda color={ALTA_EXECUCAO_COLOR} text="Alta em higienização" />
+        <Legenda color={ALTA_EXECUCAO_COLOR} text="Alta em higiene" />
         {erro && <span className="qh-error text-[oklch(0.7_0.18_25)] normal-case">{erro}</span>}
         {activeDischargesError && <span role="status" className="text-amber-200 normal-case">{activeDischargesError}</span>}
         {loading && <span className="normal-case">carregando…</span>}
@@ -986,11 +971,9 @@ function DiariaPage() {
                           <BedTile
                             key={b.n}
                             bed={b.n}
-                            block={g.block}
-                            floor={floor}
-                            events={eventsForMap(b.n)}
+                            events={byBed.get(b.n)}
+                            routineFilter={routineFilter}
                             altaStatus={altaByBed.get(b.n)}
-                            isDark
                             highlighted={highlightedBed === b.n}
                             justCompleted={recentlyCompletedBeds.has(b.n)}
                             onSelect={() => setSelectedBed({ bed: b.n, events: byBed.get(b.n) })}
@@ -1138,7 +1121,7 @@ function BedDetailSheet({
                 {altaStatus === "waiting_cleaning"
                   ? "Alta parada"
                   : altaStatus === "in_progress"
-                    ? "em higienização terminal"
+                    ? "Alta em higiene"
                     : "sem Alta em curso"}
               </strong>
             </div>
@@ -1486,244 +1469,118 @@ function Kpi({
 
 const CONCORRENTE_COLOR = "oklch(0.72 0.16 235)"; // azul
 const CAMAREIRA_COLOR = "oklch(0.75 0.17 55)"; // laranja
-const SEM_ROTINA_COLOR = "oklch(0.5 0.02 260)"; // cinza
-const ALTA_PARADA_COLOR = "oklch(0.7 0.19 25)"; // vermelho — alta parada
-const ALTA_EXECUCAO_COLOR = "oklch(0.72 0.17 155)"; // verde — alta já em higienização
+const ALTA_PARADA_COLOR = "var(--bed-waiting, #855918)";
+const ALTA_EXECUCAO_COLOR = "var(--bed-cleaning, #20593f)";
 
-// Ícones decorativos dos leitos "sem rotina" (só estética, sem dado de paciente real):
-// alternam entre dois ícones de pessoa (não símbolos de gênero) de forma embaralhada
-// pelo número do leito, viram bebê nos andares pediátricos e radioativo nos leitos de
-// lutécio/iodoterapia.
-const PERSON_A_COLOR = "oklch(0.63 0.07 240)";
-const PERSON_B_COLOR = "oklch(0.66 0.08 20)";
-const PEDIATRIC_ICON_COLOR = "oklch(0.76 0.09 95)";
-const RADIOACTIVE_ICON_COLOR = "oklch(0.78 0.17 130)";
-const PEDIATRIC_FLOORS = new Set(["B6", "B7"]); // 6B e 7B são leitos pediátricos
-// Leitos de lutécio/iodoterapia — recebem o ícone de radioativo em vez de pessoa.
-const RADIOACTIVE_BEDS = new Set(["1405", "1410", "1411", "1417", "1418"]);
-
-// Embaralha os dois ícones de pessoa por leito sem seguir um padrão óbvio tipo
-// par/ímpar (fica "aleatório" mas estável — não troca de ícone a cada atualização).
-function shuffledPersonIsA(bed: string): boolean {
-  let hash = 0;
-  for (let i = 0; i < bed.length; i++) hash = (hash * 31 + bed.charCodeAt(i)) | 0;
-  return Math.abs(hash) % 2 === 0;
-}
+const RoutineSlot = memo(function RoutineSlot({
+  kind,
+  status,
+}: {
+  kind: DailyBedEvent["kind"];
+  status?: DailyBedEvent["status"];
+}) {
+  const concurrent = kind === "concorrente";
+  const WorkIcon = concurrent ? BrushCleaning : BedDouble;
+  const state = status === "in_progress" || status === "completed" ? status : "empty";
+  return (
+    <span className="daily-slot" data-routine={kind} data-state={state}>
+      {state === "in_progress" ? (
+        <WorkIcon
+          className={`qh-daily-work-icon ${concurrent ? "animate-sweep" : "animate-linen"}`}
+          size={14}
+        />
+      ) : state === "completed" ? (
+        <CircleCheck size={14} strokeWidth={2.4} />
+      ) : (
+        <span className="daily-empty-mark" />
+      )}
+    </span>
+  );
+});
 
 function BedTile({
   bed,
-  block,
-  floor,
   events,
+  routineFilter,
   altaStatus,
-  isDark,
   highlighted,
   justCompleted,
   onSelect,
 }: {
   bed: string;
-  block: string;
-  floor: number;
+  routineFilter: RoutineFilter;
   events: { concorrente?: DailyBedEvent; camareira?: DailyBedEvent } | undefined;
   altaStatus?: "waiting_cleaning" | "in_progress";
-  isDark: boolean;
   highlighted?: boolean;
   justCompleted?: boolean;
-  onSelect?: () => void;
+  onSelect: () => void;
 }) {
-  const c = events?.concorrente;
-  const k = events?.camareira;
-  const hasC = !!c;
-  const hasK = !!k;
+  // Filter the presentation without discarding either routine's icon.
+  const c = routineFilter === "camareira" ? undefined : events?.concorrente;
+  const k = routineFilter === "concorrente" ? undefined : events?.camareira;
   const activeC = c?.status === "in_progress";
   const activeK = k?.status === "in_progress";
-  const anyActive = activeC || activeK;
-  const both = hasC && hasK;
-  const repeatBadge =
-    Math.max(c?.count ?? 0, k?.count ?? 0) > 1 ? Math.max(c?.count ?? 0, k?.count ?? 0) : null;
-
-  const isPediatric = PEDIATRIC_FLOORS.has(`${block}${floor}`);
-  const isRadioactive = RADIOACTIVE_BEDS.has(bed);
-  const PatientIcon = isRadioactive
-    ? Radiation
-    : isPediatric
-      ? Baby
-      : shuffledPersonIsA(bed)
-        ? User
-        : UserRound;
-  const patientIconColor = isRadioactive
-    ? RADIOACTIVE_ICON_COLOR
-    : isPediatric
-      ? PEDIATRIC_ICON_COLOR
-      : shuffledPersonIsA(bed)
-        ? PERSON_A_COLOR
-        : PERSON_B_COLOR;
-
+  const repeatCount = Math.max(c?.count ?? 0, k?.count ?? 0);
   const altaLabel =
     altaStatus === "waiting_cleaning"
       ? "Alta parada"
       : altaStatus === "in_progress"
-        ? "Alta em higienização"
+        ? "Alta em higiene"
         : null;
-
   const title = altaLabel
     ? `Leito ${bed} · ${altaLabel}`
-    : both
-      ? `Leito ${bed} · Concorrente ${activeC ? "em execução" : `concluída (×${c!.count})`}${c!.staff ? ` · ${c!.staff}` : ""} + Camareira ${
-          activeK ? "em execução" : `concluída (×${k!.count})`
-        }${k!.staff ? ` · ${k!.staff}` : ""}`
-      : hasC
-        ? `Leito ${bed} · Limpeza concorrente · ${activeC ? "em execução" : `concluída ×${c!.count}`}${c!.staff ? ` · ${c!.staff}` : ""} · ${c!.shift}`
-        : hasK
-          ? `Leito ${bed} · Rotina camareira · ${activeK ? "em execução" : `concluída ×${k!.count}`}${k!.staff ? ` · ${k!.staff}` : ""} · ${k!.shift}`
+    : c && k
+      ? `Leito ${bed} · Concorrente ${activeC ? "em execução" : `concluída (×${c.count})`}${c.staff ? ` · ${c.staff}` : ""} + Camareira ${
+          activeK ? "em execução" : `concluída (×${k.count})`
+        }${k.staff ? ` · ${k.staff}` : ""}`
+      : c
+        ? `Leito ${bed} · Limpeza concorrente · ${activeC ? "em execução" : `concluída ×${c.count}`}${c.staff ? ` · ${c.staff}` : ""} · ${c.shift}`
+        : k
+          ? `Leito ${bed} · Rotina camareira · ${activeK ? "em execução" : `concluída ×${k.count}`}${k.staff ? ` · ${k.staff}` : ""} · ${k.shift}`
           : `Leito ${bed} · sem rotina neste turno`;
 
-  const altaColor =
-    altaStatus === "waiting_cleaning"
-      ? ALTA_PARADA_COLOR
-      : altaStatus === "in_progress"
-        ? ALTA_EXECUCAO_COLOR
-        : null;
-
-  const background = altaColor
-    ? altaColor.replace(")", isDark ? " / 0.24)" : " / 0.12)")
-    : both
-      ? isDark
-        ? "oklch(0.20 0.022 260)"
-        : "oklch(0.98 0.006 250)"
-      : hasC
-        ? CONCORRENTE_COLOR.replace(")", activeC ? " / 0.18)" : " / 0.10)")
-        : hasK
-          ? CAMAREIRA_COLOR.replace(")", activeK ? " / 0.18)" : " / 0.10)")
-          : isDark
-            ? SEM_ROTINA_COLOR.replace(")", " / 0.12)")
-            : "oklch(0.965 0.006 250)";
-
-  const dualGradient =
-    !altaColor && both
-      ? `linear-gradient(115deg, ${colorWash(CONCORRENTE_COLOR, isDark ? 0.35 : 0.2)} 0%, ${colorWash(CONCORRENTE_COLOR, 0.16)} 42%, ${colorWash(CAMAREIRA_COLOR, 0.18)} 58%, ${colorWash(CAMAREIRA_COLOR, isDark ? 0.35 : 0.2)} 100%)`
-      : undefined;
-
-  const borderColor = altaColor
-    ? altaColor.replace(")", " / 0.8)")
-    : both
-      ? `color-mix(in srgb, ${CONCORRENTE_COLOR} 50%, ${CAMAREIRA_COLOR})`
-      : hasC
-        ? CONCORRENTE_COLOR.replace(")", " / 0.65)")
-        : hasK
-          ? CAMAREIRA_COLOR.replace(")", " / 0.65)")
-          : SEM_ROTINA_COLOR.replace(")", " / 0.65)");
-
-  const textColor = isDark
-    ? altaColor || hasC || hasK
-      ? "oklch(0.97 0.005 260)"
-      : "oklch(0.74 0.02 255)"
-    : "oklch(0.20 0.025 255)";
-
-  const dualAccent = !altaColor && both
-    ? `inset 0 2px 0 ${colorWash(CONCORRENTE_COLOR, 0.75)}, inset 0 -2px 0 ${colorWash(CAMAREIRA_COLOR, 0.75)}`
-    : undefined;
-
   return (
-    <div
-      data-bed-code={bed}
-      className={`flex flex-col items-center gap-0.5 ${justCompleted ? "daily-bed-completed" : ""}`}
-    >
+    <div data-bed-code={bed} className="flex flex-col items-center gap-0.5">
       <div
         title={title}
+        aria-label={title}
+        data-alta={altaStatus}
         onClick={onSelect}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") onSelect?.();
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect();
+          }
         }}
-        className={`qh-daily-bed relative flex h-12 w-[62px] flex-col items-center justify-center rounded-md border text-xs font-mono transition-colors cursor-pointer ${
-          anyActive ? "animate-bed-blink" : ""
-        }`}
+        className="qh-daily-bed relative flex h-12 w-[62px] cursor-pointer flex-col items-center justify-center rounded-md border text-xs font-mono transition-colors"
         style={{
-          borderColor: isDark ? "var(--qh-border)" : borderColor,
-          backgroundColor: isDark ? "var(--qh-surface-raised)" : background,
-          backgroundImage: isDark ? undefined : dualGradient,
-          borderLeftColor: isDark ? altaColor ?? (hasC ? CONCORRENTE_COLOR : hasK ? CAMAREIRA_COLOR : SEM_ROTINA_COLOR) : borderColor,
-          borderLeftWidth: isDark ? 3 : undefined,
-          color: textColor,
-          boxShadow: [
-            dualAccent,
-            anyActive && !isDark
-              ? `0 0 12px -2px ${(activeC ? CONCORRENTE_COLOR : CAMAREIRA_COLOR).replace(")", " / 0.45)")}`
-              : null,
-            highlighted ? "0 0 0 3px oklch(0.74 0.18 230 / 0.9)" : null,
-            justCompleted ? "0 0 0 2px oklch(0.72 0.18 150 / 0.8)" : null,
-          ]
-            .filter(Boolean)
-            .join(", ") || undefined,
+          boxShadow:
+            [
+              highlighted ? "0 0 0 3px oklch(0.74 0.18 230 / 0.9)" : null,
+              justCompleted ? "0 0 0 2px oklch(0.72 0.18 150 / 0.8)" : null,
+            ]
+              .filter(Boolean)
+              .join(", ") || undefined,
         }}
       >
-        {altaColor && (
-          <span
-            className="absolute -left-1.5 -top-1.5 rounded-md border px-1 text-xs font-bold normal-case leading-[13px]"
-            style={{
-              color: isDark ? "#ffffff" : "#17202b",
-              borderColor: altaColor,
-              background: isDark ? "oklch(0.20 0.022 260)" : "#ffffff",
-            }}
-          >
-            {altaStatus === "waiting_cleaning" ? "parada" : "alta"}
-          </span>
-        )}
-        <span className="font-semibold tabular-nums leading-none">{bed}</span>
-        <span className="mt-1 flex h-4 items-center justify-center gap-1">
-          {altaStatus === "waiting_cleaning" && (
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ background: isDark ? "white" : "oklch(0.25 0.03 255)" }}
-            />
-          )}
-          {altaStatus === "in_progress" && (
-            <BrushCleaning
-              className="h-3.5 w-3.5 animate-sweep"
-              style={{ color: isDark ? "white" : "oklch(0.25 0.03 255)" }}
-            />
-          )}
-          {!altaColor && activeK && (
-            <BedDouble className="h-3.5 w-3.5 animate-linen qh-daily-work-icon" style={{ color: CAMAREIRA_COLOR }} />
-          )}
-          {!altaColor && activeC && (
-            <BrushCleaning
-              className="h-3.5 w-3.5 animate-sweep qh-daily-work-icon"
-              style={{ color: CONCORRENTE_COLOR }}
-            />
-          )}
-          {!altaColor && !anyActive && both && (
-            <span className="flex items-center gap-1">
-              <CircleCheck className="h-3 w-3 opacity-90" />
-              <span className="flex items-center gap-0.5" aria-hidden="true">
-                <BrushCleaning className="h-3 w-3" style={{ color: CONCORRENTE_COLOR }} />
-                <BedDouble className="h-3 w-3" style={{ color: CAMAREIRA_COLOR }} />
-              </span>
+        <span
+          className={`daily-number font-semibold tabular-nums leading-none ${justCompleted ? "daily-bed-completed" : ""}`}
+        >
+          {bed}
+          {!altaLabel && repeatCount > 1 && (
+            <span className="daily-repeat" title="Rotina repetida neste turno">
+              ×{repeatCount}
             </span>
-          )}
-          {!altaColor && !anyActive && !both && (hasC || hasK) && (
-            <span className="flex items-center gap-1">
-              <CircleCheck className="h-3 w-3 opacity-90" />
-              {hasC ? (
-                <BrushCleaning className="h-3 w-3" style={{ color: CONCORRENTE_COLOR }} />
-              ) : (
-                <BedDouble className="h-3 w-3" style={{ color: CAMAREIRA_COLOR }} />
-              )}
-            </span>
-          )}
-          {!altaColor && !anyActive && !hasC && !hasK && (
-            <PatientIcon className="h-3.5 w-3.5" style={{ color: patientIconColor }} />
           )}
         </span>
-        {repeatBadge && (
-          <span
-            className="absolute -right-1.5 -top-1.5 rounded-full px-1 text-xs font-bold leading-[14px] text-black"
-            style={{ background: "oklch(0.85 0.15 95)" }}
-            title="Rotina repetida neste turno"
-          >
-            ×{repeatBadge}
+        {altaLabel ? (
+          <span className="daily-alta-label">{altaLabel}</span>
+        ) : (
+          <span className="daily-pair" data-filter={routineFilter} aria-hidden="true">
+            <RoutineSlot kind="concorrente" status={events?.concorrente?.status} />
+            <RoutineSlot kind="camareira" status={events?.camareira?.status} />
           </span>
         )}
       </div>

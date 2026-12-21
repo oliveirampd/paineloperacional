@@ -25,7 +25,8 @@ import { AutoScroll } from "@/components/AutoScroll";
 import { isTerminalActivityTimedOut } from "@/lib/terminalActivityTimeout";
 import { describeTerminalSyncNotice } from "@/lib/terminalSyncNotice";
 
-import { RECENT_COMPLETION_HOURS, recentCompletionCutoff, useHospitalData } from "@/hooks/useHospitalData";
+import { useHospitalData } from "@/hooks/useHospitalData";
+import { daytimeCompletions } from "@/lib/terminalCompletions";
 import { useTerminalSyncHealth } from "@/hooks/useTerminalSyncHealth";
 import { useNow } from "@/hooks/useNow";
 import {
@@ -418,28 +419,7 @@ function TvPage() {
     turnoAtual.startMs, now,
   ), [discharges, turnoAtual.startMs, now]);
 
-  const recentCompleted = useMemo(() => {
-    const latestByBed = new Map<string, Discharge>();
-    const cutoff = recentCompletionCutoff(now);
-    const candidates = discharges
-      .filter((d) => {
-        if (!d.completed_at || isExcluded(d) || !isTerminalDisplayLocation(d)) return false;
-        const completedBox = isTerminalBox(d) && d.status === "completed";
-        if (!isLastCompletedSnapshot(d) && !completedBox) return false;
-        const completed = Date.parse(d.completed_at);
-        return completed >= cutoff && completed <= now;
-      })
-      .sort(
-        (a, b) =>
-          new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime(),
-      );
-
-    for (const d of candidates) {
-      const key = operationalBedKey(d.unit || "", d.bed_number || "");
-      if (!latestByBed.has(key)) latestByBed.set(key, d);
-    }
-    return Array.from(latestByBed.values());
-  }, [discharges, now]);
+  const recentCompleted = useMemo(() => daytimeCompletions(discharges, now), [discharges, now]);
 
   const emExecucaoPorBloco = useMemo(() => {
     let de = 0;
@@ -655,7 +635,12 @@ const completionTime = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
-function RecentCompletions({ rows, staffMap, open, onOpenChange }: {
+function RecentCompletions({
+  rows,
+  staffMap,
+  open,
+  onOpenChange,
+}: {
   rows: Discharge[];
   staffMap: Map<string, Staff>;
   open: boolean;
@@ -668,27 +653,55 @@ function RecentCompletions({ rows, staffMap, open, onOpenChange }: {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/70" />
-        <Dialog.Content className="panel-completions dark fixed left-1/2 top-1/2 z-[81] flex max-h-[85dvh] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#29313a] bg-[#12161b] text-[#f0f3f6] shadow-xl focus:outline-none" style={{ width: "min(36rem, calc(100% - 24px))" }}>
+        <Dialog.Content
+          className="panel-completions dark fixed left-1/2 top-1/2 z-[81] flex max-h-[85dvh] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#29313a] bg-[#12161b] text-[#f0f3f6] shadow-xl focus:outline-none"
+          style={{ width: "min(36rem, calc(100% - 24px))" }}
+        >
           <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#29313a] p-4">
             <div className="min-w-0">
               <Dialog.Title className="text-base font-semibold">Finalizados recentes</Dialog.Title>
               <Dialog.Description className="mt-1 text-xs text-[#b1bac5]">
-                Últimas {RECENT_COMPLETION_HOURS} horas · Todos os turnos<br />
-                Última conclusão disponível por leito ou box, no horário de Brasília.
+                Hoje · Manhã e tarde
+                <br />
+                Conclusões das 06:20 às 22:00, no horário de Brasília.
               </Dialog.Description>
             </div>
-            <Dialog.Close aria-label="Fechar finalizados" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#29313a] hover:bg-white/10"><X className="h-4 w-4" /></Dialog.Close>
+            <Dialog.Close
+              aria-label="Fechar finalizados"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#29313a] hover:bg-white/10"
+            >
+              <X className="h-4 w-4" />
+            </Dialog.Close>
           </div>
-          <ul className="min-h-0 overflow-y-auto overscroll-contain px-4 py-2" aria-label="Conclusões de todos os turnos">
-            {rows.length === 0 ? <li className="py-4 text-sm text-[#b1bac5]">Nenhuma higiene finalizada nas últimas {RECENT_COMPLETION_HOURS} horas.</li> : rows.map((d) => (
-              <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-[#29313a] py-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)]">
-                <span className="min-w-0 break-words font-semibold">{d.bed_number}</span>
-                <time dateTime={d.completed_at!} className="whitespace-nowrap font-mono tabular-nums text-emerald-200">
-                  {completionTime.format(Date.parse(d.completed_at!))}
-                </time>
-                <span className="col-span-2 min-w-0 break-words text-[#b1bac5] sm:col-span-1">{d.assigned_staff_id ? staffMap.get(d.assigned_staff_id)?.name ?? "Não informado" : "Não informado"}</span>
+          <ul
+            className="min-h-0 overflow-y-auto overscroll-contain px-4 py-2"
+            aria-label="Conclusões de hoje, manhã e tarde"
+          >
+            {rows.length === 0 ? (
+              <li className="py-4 text-sm text-[#b1bac5]">
+                Nenhuma higiene finalizada hoje nos turnos da manhã e da tarde.
               </li>
-            ))}
+            ) : (
+              rows.map((d) => (
+                <li
+                  key={d.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-[#29313a] py-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)]"
+                >
+                  <span className="min-w-0 break-words font-semibold">{d.bed_number}</span>
+                  <time
+                    dateTime={d.completed_at!}
+                    className="whitespace-nowrap font-mono tabular-nums text-emerald-200"
+                  >
+                    {completionTime.format(Date.parse(d.completed_at!))}
+                  </time>
+                  <span className="col-span-2 min-w-0 break-words text-[#b1bac5] sm:col-span-1">
+                    {d.assigned_staff_id
+                      ? (staffMap.get(d.assigned_staff_id)?.name ?? "Não informado")
+                      : "Não informado"}
+                  </span>
+                </li>
+              ))
+            )}
           </ul>
         </Dialog.Content>
       </Dialog.Portal>
@@ -1006,6 +1019,7 @@ function TerminalBedsPanel({
                   <div
                     key={d.id}
                     data-motion-bed={d.external_id || d.id}
+                    data-bed-state={isDismantling ? "desmontagem" : kind}
                     onClick={(event) => onSelect?.(d, event.currentTarget.getBoundingClientRect())}
                     role={onSelect ? "button" : undefined}
                     tabIndex={onSelect ? 0 : undefined}
@@ -1064,7 +1078,7 @@ function TerminalBedsPanel({
                         className={`qh-bed-status inline-block min-w-0 break-words rounded py-px text-[11px] font-semibold normal-case leading-tight tracking-normal sm:text-[11px] lg:text-[11px] ${
                           version > 0 ? "tv-status-pill-morph" : ""
                         }`}
-                        style={{ color: `color-mix(in srgb, ${base} 55%, white)` }}
+                        style={{ color: `var(--bed-label, color-mix(in srgb, ${base} 55%, white))` }}
                       >
                         {isDismantling ? KIND_LABEL.desmontagem : overtime ? "Estourado" : KIND_LABEL[kind]}
                       </span>
@@ -1082,7 +1096,7 @@ function TerminalBedsPanel({
                           style={{
                             color: dismantle.active
                               ? KIND_COLOR.desmontagem
-                              : "rgba(255,255,255,0.62)",
+                              : "var(--bed-label, rgba(255,255,255,0.62))",
                           }}
                         >
                           {dismantle.active ? "Em desmontagem" : "Desmontado"}{" "}
@@ -1526,6 +1540,7 @@ function StaffPanel({
                 return (
                   <li
                     key={staff.id}
+                    data-activity={kind}
                     className="tv-staff-row-in flex flex-col gap-1.5 rounded-md px-3 py-2 border"
                     style={{
                       ["--qh-accent" as string]:

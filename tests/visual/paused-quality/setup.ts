@@ -6,22 +6,65 @@ const page=location.pathname.includes('diaria')?'/diaria':'/tv';
 const NativeDate=Date;
 class FixedDate extends NativeDate { constructor(...args:any[]){super(...(args.length?args:[fixture.NOW]) as [any]);} static now(){return fixture.NOW;} }
 window.Date=FixedDate as DateConstructor;
-if (scenario === 'cross-shift') {
-  const original = fixture.discharges.find(row => row.external_id?.startsWith('snapshot:last-completed:'))!;
-  const add = (name: string, hoursAgo: number, unit = 'BLOCO D 11 ANDAR') => {
+if (scenario === "cross-shift") {
+  const original = fixture.discharges.find((row) =>
+    row.external_id?.startsWith("snapshot:last-completed:"),
+  )!;
+  const add = (name: string, hoursAgo: number, unit = "BLOCO D 11 ANDAR") => {
     const id = String(fixture.discharges.length);
-    const prefix = name.startsWith('Box') ? 'listo:box:' : 'snapshot:last-completed:';
+    const prefix = name.startsWith("Box") ? "listo:box:" : "snapshot:last-completed:";
+    const end = fixture.NOW - hoursAgo * 3600000;
+    const completed_at = new Date(end).toISOString();
     fixture.discharges.push({
-      ...original, id: 'extra-' + id, bed_number: name, unit, external_id: prefix + 'extra-' + id,
-      completed_at: new Date(fixture.NOW - hoursAgo * 3600000).toISOString(),
+      ...original,
+      id: "extra-" + id,
+      bed_number: name,
+      unit,
+      external_id: prefix + "extra-" + id,
+      last_answer_id: id,
+      cleaning_started_at: new Date(end - 1800000).toISOString(),
+      source_available_at: new Date(end - 2400000).toISOString(),
+      status_updated_at: completed_at,
+      completed_at,
     });
   };
-  add('Leito 1114', 4);
-  add('Leito 1114', 9); // Same location, older completion.
-  add('Box 69', 17, 'BLOCO C 3 ANDAR');
-  add('Leito 1118', 36);
-  add('Leito 1119', 37);
-  add('Leito 1120', -1);
+  add("Leito 1114", 4);
+  add("Leito 1114", 9); // Same bed, separate cycle.
+  add("Box 69", 6, "BLOCO C 3 ANDAR");
+  add("Box 68", 17, "BLOCO C 3 ANDAR");
+  add("Leito 1118", 36);
+  add("Leito 1119", 37);
+  add("Leito 1120", -1);
+  const start = new URLSearchParams(location.search).get("start");
+  if (start) fixture.NOW = Date.parse(start);
+  Object.assign(window, { setFixtureTime: (ms: number) => (fixture.NOW = ms) });
+}
+if (scenario === "routines") {
+  const template = fixture.events[0];
+  const states = [null, "in_progress", "completed"];
+  for (let i = 0; i < 9; i++) {
+    const bed = String(1857 - i);
+    fixture.events = fixture.events.filter((e) => e.bed !== bed);
+    ["concorrente", "camareira"].forEach((kind, side) => {
+      const status = states[side ? i % 3 : Math.floor(i / 3)];
+      if (status)
+        fixture.events.push({
+          ...template,
+          bed,
+          kind,
+          status,
+          count: 1,
+          completedAt: status === "completed" ? template.at : null,
+        });
+    });
+  }
+  Object.assign(window, {
+    finishRoutine() {
+      const event = fixture.events.find((e) => e.bed === "1853" && e.kind === "concorrente")!;
+      event.status = "completed";
+      event.completedAt = new Date(fixture.NOW).toISOString();
+    },
+  });
 }
 class FixtureSocket extends EventTarget {
  static CONNECTING=0;static OPEN=1;static CLOSING=2;static CLOSED=3;
