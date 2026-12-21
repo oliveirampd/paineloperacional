@@ -237,8 +237,8 @@ const report = {
         assert(await p.getByRole("button").filter({hasText:"Box 990"}).count()>0,"box card must remain visible");
         await p.getByRole("button").filter({hasText:"Box 991"}).click();
         const detail=p.getByRole("dialog");
-        await detail.getByText("Disponível no Listo",{exact:true}).waitFor();
-        assert((await detail.getByText("Tempo até iniciar",{exact:true}).locator("../..").innerText()).includes("1h 00m"),"source wait time must be shown");
+        await detail.getByText("Saída no Listo",{exact:true}).waitFor();
+        assert((await detail.getByText("Vago sujo",{exact:true}).locator("../..").innerText()).includes("1h 00m"),"source wait time must be shown");
         await p.getByLabel("Fechar detalhes do leito").click();
         report.scenarios.push({name:"current Listo availability and wait shown in modal",passed:true});
       }

@@ -1,0 +1,195 @@
+/* Both /tv dialogs live in portals. Keep operational surfaces local to them. */
+.op-window[role="dialog"] {
+  --canvas: var(--hsl-ice);
+  --sheet: var(--hsl-surface);
+  --edge: #dce1e7;
+  --ink: var(--hsl-ink);
+  --quiet: #586b83;
+  --heading: var(--hsl-navy);
+  --mast: var(--hsl-navy);
+  --tile: #eaf0f8;
+  --done: #23724e;
+  --done-bg: #e6f3eb;
+  --wait: #956009;
+  --line-wait: #b47a1c;
+  --line-execution: #287957;
+  --late: #ff4848;
+  --pause: #963b52;
+  --waiting: #a36a10;
+  --route: #236c9f;
+  --dismantle: #705297;
+  --clean: #287957;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 16px 46px #07192d33;
+  font: 12px/1.25 ui-sans-serif,system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  outline: none;
+  & [hidden] {display:none}
+  & :is(div,span,strong,h2,h3,button,label,input,select) {min-width:0}
+  & svg {flex-shrink:0}
+  & button, & summary, & select {cursor:pointer}
+  & :is(input,button,summary,select):focus-visible {outline:2px solid var(--heading); outline-offset:2px}
+  & h2 {font-size:20px; font-weight:700; line-height:1.17; outline:none}
+  & h3 {font-size:15px; font-weight:700; color:var(--heading)}
+  &.op-results {
+    position:fixed; inset:50% auto auto 50%; transform:translate(-50%,-50%); z-index:81;
+    width:min(624px,calc(100% - 24px)); max-height:min(88dvh,792px);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  & .op-heading {display:flex; align-items:center; flex:none; gap:10px; padding:10px 0 10px 13px; min-height:62px; color:var(--heading); border-bottom:1px solid var(--edge)}
+  & .op-heading p {color:var(--quiet);font-size:11px;margin-top:2px}
+  & .op-icon {display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:9px;background:var(--tile);color:var(--heading)}
+  & .op-heading .op-icon {background:var(--done-bg);color:var(--done)}
+  & .op-heading.op-bed-title {background:var(--mast);color:white;min-height:72px;padding-left:17px;border:0;gap:12px}
+  & .op-bed-title h2 {font-size:25px}
+  & .op-bed-title p {color:#e6f0ff}
+  & .op-heading .op-close {flex:none;width:44px;height:44px;display:grid;place-items:center;margin-left:auto;border-radius:8px;color:var(--quiet)}
+  & .op-bed-title .op-close {color:white}
+  & .op-heading .op-close:is(:focus-visible,:hover){color:var(--heading);background:var(--tile);outline-offset:-4px}
+  & .op-scroll {
+    padding:11px 11px max(12px,env(safe-area-inset-bottom));
+    min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  & .op-scroll > * {flex:none}
+  & .op-surface, & .op-stats .op-metric {background:var(--sheet);border:1px solid var(--edge);border-radius:9px}
+  & .op-surface {padding:11px}
+  & .op-three {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+  & .op-three > * {display:flex;flex-direction:column;justify-content:space-between;color:var(--quiet);font-size:11px;line-height:1.15;gap:4px}
+  & .op-three strong {font-size:16px;line-height:1.15;color:var(--ink);white-space:normal}
+  & .op-three .op-amber {color:var(--wait)}
+  & .op-three .op-green {color:var(--done)}
+  & .op-stats {gap:6px}
+  & .op-metric {padding:8px 7px}
+  & .op-stats .op-metric {border-radius:7px;min-height:58px}
+  & .op-stats strong {font-size:20px}
+  & .op-totals .op-metric {min-height:68px}
+  & .op-totals strong {font-size:22px}
+  & .op-totals .op-metric:first-child strong {color:var(--heading)}
+  & .op-order, & .op-coverage {font-size:11px;color:var(--quiet)}
+  & .op-order, & .op-empty {text-align:center}
+  & .op-coverage {margin-top:-4px}
+  & .op-controls, & .op-controls > div, & .op-filters {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  & .op-controls, & .op-filters {font-size:12px}
+  & :is(.op-controls,.op-filters) :is(button,input,select), & .op-more, & .op-back {
+    color:var(--heading);border:1px solid var(--edge);border-radius:6px;min-height:32px;
+    background:var(--sheet);padding:5px 9px;font-weight:650
+  }
+  & .op-controls :is(input, input::placeholder), & .op-filters select {font-weight:400;color:var(--ink)}
+  & .op-controls input {margin-left:auto;width:132px}
+  & .op-controls input::placeholder {color:var(--quiet);opacity:1}
+  & .op-controls .op-filter, & .op-back {display:flex;gap:5px;align-items:center;justify-content:center}
+  & .op-back {align-self:start}
+  & .op-controls button:is([aria-pressed="true"],[aria-expanded="true"]) {color:white;background:var(--hsl-selected);border-color:var(--hsl-selected)}
+  & .op-filters {align-items:flex-end;gap:8px}
+  & .op-filters label {flex:1 1 100px;color:var(--quiet)}
+  & .op-filters label:nth-child(2) {flex-grow:2}
+  & .op-filters select {width:100%;display:block;margin-top:4px}
+  & .op-records {display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  & .op-records .op-surface {padding:0}
+  & button.op-record {display:block;width:100%;padding:11px;text-align:left;color:var(--ink);background:var(--sheet);border-radius:inherit}
+  & .op-records .op-surface:has(.op-record:hover) {border-color:var(--heading)}
+  & .op-between, & .op-previous > div:first-child {display:flex;gap:5px;align-items:flex-start;justify-content:space-between}
+  & .op-between > span:first-child {font-size:11px;color:var(--quiet)}
+  & .op-between strong {display:block;color:var(--ink);font-size:16px}
+  & .op-badge {display:inline-flex;align-items:center;gap:4px;border-radius:5px;padding:5px 7px;font-size:11px;font-weight:650;color:var(--done);background:var(--done-bg);flex:none}
+  & .op-by {display:flex;align-items:center;gap:4px;color:var(--quiet);margin-top:3px}
+  & .op-hours {display:block;margin-top:7px;padding-top:8px;border-top:1px solid var(--edge);text-align:center}
+  & .op-hours strong {font-size:17px}
+  & .op-ratio {display:block;border-radius:3px;height:5px;background:var(--line-execution);margin-top:6px;overflow:hidden}
+  & .op-ratio > span {display:block;height:100%;background:var(--line-wait)}
+  & .op-values {margin-top:10px}
+  & .op-mobile {display:none}
+  & .op-stage {border-radius:9px;background:var(--clean);color:white;text-align:center;font-size:11px;padding:12px;min-height:105px}
+  & [data-stage=waiting_cleaning] {background:var(--waiting)}
+  & [data-stage=en_route] {background:var(--route)}
+  & [data-stage=dismantle] {background:var(--dismantle)}
+  & :is([data-stage=paused],[data-stage=maintenance]) {background:var(--pause)}
+  & .op-stage > div:first-child {display:flex;align-items:center;gap:4px;justify-content:space-between;flex-wrap:wrap}
+  & .op-stage h3 {display:flex;gap:7px;align-items:center;font-size:14px;color:inherit}
+  & .op-stage strong {display:block;font-size:32px;line-height:1.12;margin:6px auto 2px}
+  & .op-late {border-top:4px solid var(--late);margin-top:8px;padding-top:7px}
+  & .op-late span {display:inline-block;background:#fff0f0;color:#9c1824;font-weight:700;border-radius:5px;padding:4px 7px}
+  & .op-person {display:flex;align-items:center;gap:9px;font-size:11px;color:var(--quiet);padding:8px}
+  & .op-person strong {display:block;color:var(--ink);font-size:14px;margin-top:3px}
+  & .op-history ol {display:grid;gap:5px;margin-top:9px}
+  & .op-history li {display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:7px;min-height:29px}
+  & .op-history .op-icon {width:28px;height:28px;border-radius:50%}
+  & .op-history li > div span {display:block;color:var(--quiet);font-size:10px}
+  & .op-history li > strong {font-size:13px;text-align:right}
+  & .op-history .op-muted, & .op-muted .op-icon {color:var(--quiet)}
+  & .op-previous > div:first-child {align-items:center;flex-wrap:wrap}
+  & .op-previous p {font-size:11px;color:var(--quiet);margin:4px 0}
+  & .op-previous .op-three {margin-top:7px;gap:4px}
+  & .op-previous .op-metric {background:var(--tile);border-radius:5px}
+  & .op-previous details {font-size:11px;margin-top:6px;color:var(--quiet)}
+  & .op-previous summary {padding-block:4px}
+  & .op-note h3 {margin-bottom:5px}
+}
+:root[data-panel-theme=dark] .op-window[role=dialog] {
+  color-scheme:dark;
+  --canvas:#0e1319; --sheet:#151c24; --edge:#2b3643; --ink:#f0f3f6; --quiet:#a5b1bf;
+  --heading:#b2c8ff; --mast:#121820; --tile:#202c39;
+  --done:#91dfb4; --done-bg:#16382a; --wait:#f4c57b;
+  --waiting:#694100; --route:#173e5e; --dismantle:#442f51; --clean:#20583e; --pause:#6b303e;
+  & .op-late span {background:#481c25;color:#ffb4b4}
+}
+@media(max-width:639px){
+  .op-window[role=dialog] {
+    &.bed-detail-dialog {border-radius:12px 12px 0 0}
+    &.op-results {width:calc(100% - 12px);max-height:calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+    & h2 {font-size:17px}
+    & .op-bed-title h2 {font-size:23px}
+    & .op-mobile {display:block}
+    & .op-record[data-expanded=false] .op-hours {display:none}
+    & .op-more {width:calc(100% - 22px);margin:0 11px 9px}
+    & .op-controls input {flex:1;width:90px;margin-left:0}
+    & .op-controls > div {width:100%}
+    & .op-filters label {flex-basis:100%}
+    & .op-filters button {width:100%}
+    & .op-stats strong {font-size:clamp(16px,5vw,21px)}
+    & .op-badge {font-size:10.5px;padding:5px;gap:3px}
+    & .op-heading {padding-left:10px;gap:8px}
+  }
+}
+@media(max-width:359px){
+  .op-window[role=dialog] {
+    & .op-scroll {padding-inline:7px}
+    & .op-metric {padding-inline:4px}
+    & .op-controls > div {gap:3px}
+    & .op-controls button {padding-inline:5px;font-size:11px}
+    & .op-history li > strong {max-width:65px}
+    & .op-heading h2 {font-size:16px}
+    & .op-bed-title h2 {font-size:22px}
+    & button.op-record {padding:9px}
+    & .op-three strong {font-size:15px}
+    & .op-stats strong {font-size:16px}
+    & .op-three > * {font-size:10.5px}
+  }
+}
+@media(pointer:coarse){
+  .op-window[role=dialog] {
+    & :is(.op-controls,.op-filters) :is(button,input,select), & .op-more, & .op-back {min-height:44px}
+    & :is(input,select){font-size:16px}
+  }
+}
+/* The institutional headings outside the app header default to navy. */
+:root .op-window[role=dialog] .op-heading.op-bed-title h2 {color:white}
+:root .op-window[role=dialog] .op-controls button[aria-pressed=true]:is(:hover,:focus-visible) {color:#fff;background:var(--hsl-brand)}
+:root .op-window[role=dialog] button.op-record:is(:focus-visible,:hover) {background:var(--sheet);color:var(--ink)}
+@media(hover:none) {
+  .op-window[role=dialog] .op-records .op-surface:has(.op-record:hover) {border-color:var(--edge)}
+}
+.op-window[role=dialog] .op-select {
+  position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;
+  margin-top:4px;min-height:32px;background:var(--sheet);color:var(--ink);border:1px solid var(--edge);padding:5px 9px;border-radius:6px;
+  &::after {content:"";width:6px;height:6px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+  & select {position:absolute;inset:0;opacity:0;margin:0;height:100%}
+  &:focus-within {outline:2px solid var(--heading);outline-offset:2px}
+  @media(pointer:coarse) {min-height:44px}
+}

@@ -12,10 +12,10 @@ import {
    BrushCleaning,
   UsersRound,
   CircleCheck,
-  X,
 } from "lucide-react";
 
-import * as Dialog from "@radix-ui/react-dialog";
+import { RecentCompletions } from "@/components/RecentCompletions";
+import { resolveCycle } from "@/lib/terminalDetails";
 import { toast } from "sonner";
 import { resolvePausedDischarge, updateDischargeServiceOrder } from "@/lib/hospital.functions";
 import { PanelNav } from "@/components/PanelNav";
@@ -389,9 +389,26 @@ function TvPage() {
   }, [inFlight, activeDesmont, staff]);
 
   const staffMap = useMemo(() => new Map(staff.map((s) => [s.id, s])), [staff]);
-  const selectedCurrentDischarge = selectedDischarge
-    ? discharges.find((d) => d.id === selectedDischarge.id) ?? selectedDischarge
-    : null;
+  // A row id identifies a reusable slot in the sync. Hold the last confirmed
+  // answer when the slot disappears or starts representing a different cycle.
+  const current = useMemo(() => {
+    if (!selectedDischarge) return null;
+    const row = resolveCycle(selectedDischarge, discharges, now);
+    return row && !isTerminalActivityTimedOut(row, now) ? row : null;
+  }, [selectedDischarge, discharges, now]);
+  useLayoutEffect(() => {
+    if (current && current !== selectedDischarge) setSelectedDischarge(current);
+  }, [current, selectedDischarge]);
+  const selected = current ?? selectedDischarge;
+  const marker =
+    current &&
+    selected &&
+    !isDesmont(selected) &&
+    (selected.status === "waiting_cleaning" || selected.status === "en_route")
+      ? findDismantleForTerminal(selected, dismantlesForDisplay, now)
+      : null;
+  const responsible = marker?.active ? marker.row.assigned_staff_id : selected?.assigned_staff_id;
+  const limit = selected ? hygieneTargetMinutes(selected.bed_number, selected.unit) : 0;
 
   // 2) Pior caso: o leito esperando há mais tempo, em qualquer categoria ativa —
   // recebe um destaque visual extra pra chamar atenção pro caso mais crítico.
@@ -419,6 +436,7 @@ function TvPage() {
     turnoAtual.startMs, now,
   ), [discharges, turnoAtual.startMs, now]);
 
+  const completionOptions = { now, staffMap, open: finalizedOpen, onOpenChange: setFinalizedOpen };
   const recentCompleted = useMemo(() => daytimeCompletions(discharges, now), [discharges, now]);
 
   const emExecucaoPorBloco = useMemo(() => {
@@ -557,8 +575,10 @@ function TvPage() {
           staffMap={staffMap}
           flashVersions={flashVersions}
           entryVersions={entryVersions}
-          completionsControl={<RecentCompletions rows={recentCompleted} staffMap={staffMap} open={finalizedOpen} onOpenChange={setFinalizedOpen} />}
-          autoScrollPaused={finalizedOpen}
+          completionsControl={
+            <RecentCompletions rows={recentCompleted} {...completionOptions} />
+          }
+          autoScrollPaused={finalizedOpen || !!selected}
           onSelect={(discharge, originRect) => {
             setSelectedCardRect(originRect);
             setSelectedDischarge(discharge);
@@ -607,13 +627,17 @@ function TvPage() {
         />
       </div>
 
-      {selectedCurrentDischarge && (
+      {selected && (
         <DischargeTimelineModal
-          discharge={selectedCurrentDischarge}
-          staffName={
-            selectedCurrentDischarge.assigned_staff_id
-              ? staffMap.get(selectedCurrentDischarge.assigned_staff_id)?.name
-              : null
+          discharge={selected}
+          staffName={responsible ? staffMap.get(responsible)?.name : null}
+          marker={marker?.row}
+          stale={!current || (!!error && selected.status !== "completed")}
+          limit={limit}
+          overdue={
+            !isDesmont(selected) &&
+            selected.status === "in_progress" &&
+            elapsedMinutes(selected.status_updated_at, now) >= limit
           }
           nowMs={now}
           originRect={selectedCardRect}
@@ -624,88 +648,6 @@ function TvPage() {
         />
       )}
     </div>
-  );
-}
-
-const completionTime = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: "America/Sao_Paulo",
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function RecentCompletions({
-  rows,
-  staffMap,
-  open,
-  onOpenChange,
-}: {
-  rows: Discharge[];
-  staffMap: Map<string, Staff>;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Trigger className="shrink-0 rounded-md border border-white/15 px-2 py-1 text-xs font-semibold text-white/75 hover:bg-white/10">
-        Finalizados · {rows.length}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/70" />
-        <Dialog.Content
-          className="panel-completions dark fixed left-1/2 top-1/2 z-[81] flex max-h-[85dvh] max-w-xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-[#29313a] bg-[#12161b] text-[#f0f3f6] shadow-xl focus:outline-none"
-          style={{ width: "min(36rem, calc(100% - 24px))" }}
-        >
-          <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[#29313a] p-4">
-            <div className="min-w-0">
-              <Dialog.Title className="text-base font-semibold">Finalizados recentes</Dialog.Title>
-              <Dialog.Description className="mt-1 text-xs text-[#b1bac5]">
-                Hoje · Manhã e tarde
-                <br />
-                Conclusões das 06:20 às 22:00, no horário de Brasília.
-              </Dialog.Description>
-            </div>
-            <Dialog.Close
-              aria-label="Fechar finalizados"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-[#29313a] hover:bg-white/10"
-            >
-              <X className="h-4 w-4" />
-            </Dialog.Close>
-          </div>
-          <ul
-            className="min-h-0 overflow-y-auto overscroll-contain px-4 py-2"
-            aria-label="Conclusões de hoje, manhã e tarde"
-          >
-            {rows.length === 0 ? (
-              <li className="py-4 text-sm text-[#b1bac5]">
-                Nenhuma higiene finalizada hoje nos turnos da manhã e da tarde.
-              </li>
-            ) : (
-              rows.map((d) => (
-                <li
-                  key={d.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-[#29313a] py-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,2fr)]"
-                >
-                  <span className="min-w-0 break-words font-semibold">{d.bed_number}</span>
-                  <time
-                    dateTime={d.completed_at!}
-                    className="whitespace-nowrap font-mono tabular-nums text-emerald-200"
-                  >
-                    {completionTime.format(Date.parse(d.completed_at!))}
-                  </time>
-                  <span className="col-span-2 min-w-0 break-words text-[#b1bac5] sm:col-span-1">
-                    {d.assigned_staff_id
-                      ? (staffMap.get(d.assigned_staff_id)?.name ?? "Não informado")
-                      : "Não informado"}
-                  </span>
-                </li>
-              ))
-            )}
-          </ul>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
   );
 }
 
@@ -1020,7 +962,10 @@ function TerminalBedsPanel({
                     key={d.id}
                     data-motion-bed={d.external_id || d.id}
                     data-bed-state={isDismantling ? "desmontagem" : kind}
-                    onClick={(event) => onSelect?.(d, event.currentTarget.getBoundingClientRect())}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      onSelect?.(d, event.currentTarget.getBoundingClientRect());
+                    }}
                     role={onSelect ? "button" : undefined}
                     tabIndex={onSelect ? 0 : undefined}
                     onKeyDown={(e) => {

@@ -39,6 +39,16 @@ if (scenario === "cross-shift") {
   if (start) fixture.NOW = Date.parse(start);
   Object.assign(window, { setFixtureTime: (ms: number) => (fixture.NOW = ms) });
 }
+if (scenario === "cross-shift") {
+  // Synthetic replay through the same reload handler as a reconnection.
+  Object.assign(window, {
+    replay(changes: Record<string, object>, remove: string[] = []) {
+      fixture.discharges = fixture.discharges.filter((d) => !remove.includes(d.id));
+      for (const row of fixture.discharges) Object.assign(row, changes[row.id] ?? {});
+      window.dispatchEvent(new Event("online"));
+    },
+  });
+}
 if (scenario === "routines") {
   const template = fixture.events[0];
   const states = [null, "in_progress", "completed"];
@@ -98,9 +108,33 @@ window.fetch=async(input,init)=>{
  if(url.pathname==='/api/public/panel-status')return json({enabled:true,revision:0,updated_at:new NativeDate(fixture.NOW).toISOString()});
  if(url.pathname==='/api/public/sync-health')return json({status:'healthy',ageSeconds:0,checkedAt:new NativeDate(fixture.NOW).toISOString()});
  if(url.pathname.includes('/_serverFn/')){
-  const name=atob(url.pathname.split('/').pop()!);
-  if(name.includes('getDailyBeds'))return json({result:{events:fixture.events,at:new NativeDate(fixture.NOW).toISOString(),stale:false}});
-  if(name.includes('getLastCompletedDischarge'))return json({result:{bedNumber:'Leito exemplo',unit:'BLOCO D 7 ANDAR',staffName:'Colaborador exemplo',startedAt:new NativeDate(fixture.NOW-180*60000).toISOString(),completedAt:new NativeDate(fixture.NOW-120*60000).toISOString(),durationMinutes:60,sourceAnswerId:12345}});
+    const name = atob(url.pathname.split("/").pop()!.replaceAll("_", "/").replaceAll("-", "+"));
+    if (name.includes("getDailyBeds"))
+      return json({
+        result: {
+          events: fixture.events,
+          at: new NativeDate(fixture.NOW).toISOString(),
+          stale: false,
+        },
+      });
+    if (name.includes("getLastCompletedDischarge")) {
+      const stats = window as Window & { __historyReads?: number };
+      stats.__historyReads = (stats.__historyReads ?? 0) + 1;
+      if (scenario === "history-error") throw new Error("Synthetic history unavailable");
+      if (scenario === "history-empty") return json({ result: null });
+      if (scenario === "history-loading") await new Promise((r) => setTimeout(r, 2500));
+      return json({
+        result: {
+          bedNumber: "Leito exemplo",
+          unit: "BLOCO D 7 ANDAR",
+          staffName: "Colaborador exemplo",
+          startedAt: new NativeDate(fixture.NOW - 180 * 60000).toISOString(),
+          completedAt: new NativeDate(fixture.NOW - 120 * 60000).toISOString(),
+          durationMinutes: 60,
+          sourceAnswerId: 12345,
+        },
+      });
+    }
   (window as any).__qualityWrites++;return json({result:{ok:true}});
  }
  if(url.origin===location.origin)return nativeFetch(input,init);

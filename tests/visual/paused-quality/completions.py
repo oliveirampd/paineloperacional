@@ -33,15 +33,15 @@ with sync_playwright() as pw:
             else:
                 button.press("Enter")
             dialog.wait_for()
-            assert "Hoje · Manhã e tarde" in dialog.inner_text()
+            assert "5 de novembro · Manhã e tarde" in dialog.inner_text()
             times = dialog.locator("time")
             assert times.count() == 12
             stamps = times.evaluate_all("els=>els.map(e=>Date.parse(e.dateTime))")
             assert stamps == sorted(stamps, reverse=True)
             assert times.all_text_contents()[-3:] == [
-                "05/11, 11:45",
-                "05/11, 09:45",
-                "05/11, 06:45",
+                "11:45",
+                "09:45",
+                "06:45",
             ]
             assert dialog.get_by_text("Box 69", exact=True).count() == 1
             assert dialog.get_by_text("Leito 1114", exact=True).count() == 2

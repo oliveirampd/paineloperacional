@@ -16,7 +16,7 @@ const localClock = new Intl.DateTimeFormat("pt-BR", {
   hourCycle: "h23",
 });
 
-function localTime(ms: number) {
+export function localTime(ms: number) {
   const parts = Object.fromEntries(
     localClock.formatToParts(ms).map(({ type, value }) => [type, value]),
   );
@@ -28,7 +28,7 @@ function localTime(ms: number) {
 
 // Supabase returns timestamptz. Reject unzoned values and impossible dates that
 // Date.parse would silently normalize (e.g. February 30).
-function instant(value: string | null) {
+export function instant(value: string | null) {
   if (
     !value ||
     !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)$/.test(
@@ -41,11 +41,55 @@ function instant(value: string | null) {
   return Number.isFinite(ms) && new Date(date).toISOString().startsWith(date) ? ms : NaN;
 }
 
+/** Same provenance checks for the open cycle, even outside the daytime window. */
+export function confirmedEnd(row: Discharge, now: number): number | null {
+  const end = instant(row.completed_at);
+  if (row.status !== "completed" || !Number.isFinite(end) || end > now) return null;
+  if (row.external_id?.startsWith("snapshot:last-completed:")) return end;
+  // Live rows can copy startTime/date into completed_at. status_updated_at
+  // corroborates the sync's end marker, it never substitutes for endTime.
+  return /^listo:(answer|box):/.test(row.external_id ?? "") &&
+    String(row.last_answer_id ?? "").trim() &&
+    instant(row.cleaning_started_at) < end &&
+    instant(row.source_available_at) !== end &&
+    instant(row.status_updated_at) === end
+    ? end
+    : null;
+}
+
+export function sameAnswer(a: Discharge, b: Discharge) {
+  return (
+    !!String(a.last_answer_id ?? "").trim() &&
+    String(a.last_answer_id) === String(b.last_answer_id) &&
+    operationalBedKey(a.unit, a.bed_number) === operationalBedKey(b.unit, b.bed_number)
+  );
+}
+
+/** The sync stores startTime (or endTime when absent) in status_updated_at
+ * ONLY on the reserved snapshot. Mirror lastDischarge.server for this format.
+ * Availability lives on the operational answer, never on an unrelated cycle. */
+export function completionWithTiming(row: Discharge, answer?: Discharge): Discharge {
+  if (!row.external_id?.startsWith("snapshot:last-completed:")) return row;
+  const source =
+    answer && sameAnswer(row, answer) && answer.external_id?.startsWith("listo:answer:")
+      ? answer
+      : undefined;
+  const start =
+    instant(row.status_updated_at) < instant(row.completed_at) ? row.status_updated_at : null;
+  return {
+    ...row,
+    cleaning_started_at: row.cleaning_started_at ?? start ?? source?.cleaning_started_at ?? null,
+    source_available_at: row.source_available_at ?? source?.source_available_at ?? null,
+    assigned_staff_id: row.assigned_staff_id ?? source?.assigned_staff_id ?? null,
+  };
+}
+
 /** Only for Finalizados recentes. Other consumers still need the full paginated read. */
 export function daytimeCompletions(rows: readonly Discharge[], now: number): Discharge[] {
   if (!Number.isFinite(now) || now <= 0) return [];
   const today = localTime(now).day;
   const events = new Map<string, { row: Discharge; end: number; snapshot: boolean }>();
+  const answers = new Map<string, Discharge>();
   const identified = new Set<string>();
   for (const row of rows) {
     if (row.status !== "completed") continue;
@@ -61,21 +105,12 @@ export function daytimeCompletions(rows: readonly Discharge[], now: number): Dis
     )
       continue;
 
-    const end = instant(row.completed_at);
-    if (!Number.isFinite(end) || end > now) continue;
     const answer = String(row.last_answer_id ?? "").trim();
-    // Snapshots require Listo endTime. Live rows can copy startTime/date into
-    // completed_at. Require a distinct source start and the sync's end marker.
-    // status_updated_at is only a consistency check, never the completion time.
-    if (
-      !snapshot &&
-      (!answer ||
-        !(instant(row.cleaning_started_at) < end) ||
-        instant(row.source_available_at) === end ||
-        instant(row.status_updated_at) !== end)
-    )
-      continue;
-
+    // A matching snapshot can prove the end even if the raw answer lacks
+    // a start. Its Listo availability is still useful for total elapsed time.
+    if (!snapshot && !box && answer) answers.set(answer, row);
+    const end = confirmedEnd(row, now);
+    if (end == null) continue;
     const local = localTime(end);
     // Morning [06:20,13:40) and afternoon [13:40,22:00) form one continuous window.
     if (local.day !== today || local.minutes < 6 * 60 + 20 || local.minutes >= 22 * 60) continue;
@@ -99,5 +134,11 @@ export function daytimeCompletions(rows: readonly Discharge[], now: number): Dis
   }
   return Array.from(events.values())
     .sort((a, b) => b.end - a.end)
-    .map(({ row }) => row);
+    .map(({ row, end }) => {
+      const answer = answers.get(String(row.last_answer_id));
+      return completionWithTiming(
+        row,
+        answer && instant(answer.completed_at) === end ? answer : undefined,
+      );
+    });
 }

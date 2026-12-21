@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     if tag=='after':
      assert len(metrics['kpis'])==5 and 'Média de vago sujo' in metrics['kpis'][-1];assert not p.get_by_text('Situação da operação',exact=True).count();assert not p.locator('.qh-recent').count();assert not p.locator('.tv-terminal-bed-card').filter(has_text='Registro ').count();assert not p.locator('.tv-terminal-bed-card').filter(has_text='Início ').count();assert not p.locator('.tv-terminal-bed-card .qh-bed-status').filter(has_text='Estourado').count()
      b=p.get_by_role('button',name='Finalizados ·',exact=False);reads=p.evaluate('window.__qualityReads');b.click();p.get_by_role('dialog',name='Finalizados recentes').wait_for();assert p.evaluate('document.documentElement.scrollWidth<=innerWidth');p.screenshot(path=str(out/f'finalizados-{w}.png'),full_page=True,animations='disabled');p.keyboard.press('Escape');assert not p.get_by_role('dialog',name='Finalizados recentes').count();assert b.evaluate('(e)=>document.activeElement===e');assert p.evaluate('window.__qualityReads')==reads
-     card=p.locator('.tv-terminal-bed-card').first;card.click();p.get_by_text('Disponível no Listo',exact=True).wait_for();p.keyboard.press('Escape');
+     card=p.locator('.tv-terminal-bed-card').first;card.click();p.get_by_text('Saída no Listo',exact=True).wait_for();p.keyboard.press('Escape');
     ctx.close();print(tag,w,'first',round(metrics['first']['y']),'card',round(metrics['first']['w']),round(metrics['first']['h']),'visible',metrics['visible'],flush=True)
   finally:server.terminate();server.wait(timeout=15);log.close()
  browser.close()

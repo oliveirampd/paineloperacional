@@ -1,58 +1,67 @@
-import { minutesUntilCleaning } from "@/lib/listoCycleTiming";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import {
-  BedDouble, CheckCircle2, Clock3, Database, History, MapPin,
-  ShieldCheck, Timer, UserRound, X,
-} from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import {
   getLastCompletedDischarge,
   type LastCompletedDischarge,
 } from "@/lib/lastDischarge.functions";
-import {
-  DISCHARGE_STATUS_LABELS,
-  formatClockTime,
-  formatElapsed,
-  type Discharge,
-} from "@/lib/hospital";
+import type { Discharge } from "@/lib/hospital";
+import { clock, duration, shift, within } from "@/lib/terminalDetails";
+import { Badge, BedTitle, Metric, TerminalCycle } from "./TerminalCycle";
 
 type OriginRect = { x: number; y: number; width: number; height: number };
 
-const STATUS_TONES: Record<Discharge["status"], { color: string; background: string; border: string }> = {
-  waiting_cleaning: { color: "#f8c47e", background: "#342311", border: "#80562d" },
-  en_route: { color: "#8fc8ff", background: "#132c47", border: "#386a9a" },
-  in_progress: { color: "#92e6bc", background: "#103327", border: "#2a7659" },
-  paused: { color: "#ffa3ad", background: "#421b27", border: "#924654" },
-  maintenance: { color: "#ffc489", background: "#392717", border: "#825b38" },
-  completed: { color: "#92e6bc", background: "#103327", border: "#2a7659" },
-  completed_with_issues: { color: "#d2bbc8", background: "#302530", border: "#68546b" },
-};
-
-function durationLabel(minutes: number | null): string {
-  if (minutes == null) return "—";
-  if (minutes < 60) return minutes + " min";
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h + "h " + String(m).padStart(2, "0") + "m";
+function Previous({ last, now }: { last: LastCompletedDischarge; now: number }) {
+  const end = within(last.completedAt, now);
+  if (end == null) return <p>Horário da última conclusão indisponível.</p>;
+  const start = within(last.startedAt, end);
+  const date = new Date(end).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  return (
+    <>
+      <p>
+        {date} · Turno da {shift(end)}
+      </p>
+      <strong>{last.staffName || "Não informado"}</strong>
+      <div className="op-three">
+        <Metric label="Início" value={clock(start, end)} />
+        <Metric label="Conclusão" value={clock(end, end)} />
+        <Metric
+          label="Execução"
+          value={
+            start != null && last.durationMinutes != null
+              ? duration(last.durationMinutes * 60000)
+              : "—"
+          }
+        />
+      </div>
+      <details>
+        <summary tabIndex={0}>Conferir origem do registro</summary>Listo #{last.sourceAnswerId}
+      </details>
+    </>
+  );
 }
 
-/**
- * Janela de leitura do leito: mesma fonte e mesmas regras do Terminal.
- * A transição de abertura usa a posição do card somente para orientar o movimento,
- * sem escalar o texto até o tamanho do card (distorção visual e custo de pintura).
- */
 export function DischargeTimelineModal({
   discharge,
   staffName,
+  marker,
   nowMs,
   originRect,
   onClose,
+  stale,
+  limit,
+  overdue,
 }: {
   discharge: Discharge;
   staffName?: string | null;
+  marker?: Discharge | null;
   nowMs: number;
   originRect?: OriginRect | null;
   onClose: () => void;
+  stale: boolean;
+  limit: number;
+  overdue: boolean;
 }) {
   const dialogRef = useModalFocus<HTMLDivElement>();
   const closingRef = useRef(false);
@@ -91,8 +100,12 @@ export function DischargeTimelineModal({
   }, [requestClose]);
 
   useLayoutEffect(() => {
-    if (!originRect || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
-      window.matchMedia?.("(max-width: 639px)").matches) return;
+    if (
+      !originRect ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+      window.matchMedia?.("(max-width: 639px)").matches
+    )
+      return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     const rect = dialog.getBoundingClientRect();
@@ -115,36 +128,45 @@ export function DischargeTimelineModal({
       .then((result) => {
         if (alive) setLastCompleted(result);
       })
-      .catch((err) => {
-        console.error(err);
+      .catch(() => {
         if (alive) setError(true);
       })
       .finally(() => {
         if (alive) setLoading(false);
       });
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [discharge.unit, discharge.bed_number]);
 
-  const stageLabel =
-    discharge.status === "waiting_cleaning"
-      ? "Aguardando atendimento"
-      : discharge.status === "en_route"
-        ? "Colaborador a caminho"
-        : discharge.status === "in_progress"
-          ? "Higiene em execução"
-          : DISCHARGE_STATUS_LABELS[discharge.status];
-  const waitMinutes = minutesUntilCleaning(discharge.source_available_at, discharge.cleaning_started_at);
-  const tone = STATUS_TONES[discharge.status];
-  const theme = {
-    "--bed-accent": tone.color,
-    "--bed-accent-bg": tone.background,
-    "--bed-accent-border": tone.border,
-  } as CSSProperties;
+  const [lastState, setLastState] = useState({ nowMs, staffName, marker, overdue });
+  const [previousMarker, setPreviousMarker] = useState(marker);
+  const [routeSeen, setRouteSeen] = useState(false);
+  const [pauseSeen, setPauseSeen] = useState(false);
+  useLayoutEffect(() => {
+    if (!stale) setLastState({ nowMs, staffName, marker, overdue });
+    if (marker) setPreviousMarker(marker);
+    if (discharge.status === "en_route") setRouteSeen(true);
+    if (discharge.status === "paused" || discharge.status === "maintenance") setPauseSeen(true);
+  }, [marker, discharge.status, stale, nowMs, staffName, overdue]);
 
-  return (
+  useLayoutEffect(() => {
+    const old = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = old;
+    };
+  }, []);
+  const state = stale ? lastState : { nowMs, staffName, marker, overdue };
+  const same =
+    lastCompleted && String(lastCompleted.sourceAnswerId) === String(discharge.last_answer_id);
+
+  return createPortal(
     <div
-      className={"bed-detail-overlay fixed inset-0 z-[80] flex items-end justify-center overflow-hidden bg-black/80 p-0 sm:items-center sm:p-4 " +
-        (closing ? "bed-detail-overlay-closing" : "")}
+      className={
+        "bed-detail-overlay fixed inset-0 z-[80] flex items-end justify-center overflow-hidden bg-black/70 sm:items-center sm:p-4 " +
+        (closing ? "bed-detail-overlay-closing" : "")
+      }
       onClick={requestClose}
     >
       <div
@@ -153,206 +175,57 @@ export function DischargeTimelineModal({
         aria-labelledby="bed-detail-title"
         ref={dialogRef}
         tabIndex={-1}
-        style={theme}
-        className={"bed-detail-dialog flex max-h-[min(92dvh,790px)] w-full max-w-[610px] min-w-0 flex-col overflow-hidden rounded-t-xl border border-[#263445] bg-[#090d13] text-[#f3f7fb] shadow-[0_18px_65px_rgba(0,0,0,0.55)] outline-none sm:max-h-[min(88dvh,790px)] sm:rounded-xl " +
-          (closing ? "bed-detail-dialog-closing" : "")}
-        onClick={(event) => event.stopPropagation()}
+        className={
+          "op-window bed-detail-dialog flex max-h-[min(92dvh,790px)] w-full max-w-[610px] min-w-0 flex-col overflow-hidden outline-none sm:max-h-[min(88dvh,790px)] " +
+          (closing ? "bed-detail-dialog-closing" : "")
+        }
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative shrink-0 border-b border-[#253242] bg-[#0d131c] px-4 pb-4 pt-4 sm:px-5 sm:pt-5">
-          <div className="absolute inset-x-0 top-0 h-[2px] bg-[var(--bed-accent)] opacity-80" aria-hidden="true" />
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--bed-accent-border)] bg-[var(--bed-accent-bg)] text-[var(--bed-accent)]">
-                <BedDouble className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-semibold normal-case tracking-normal text-[#91a2b5] sm:text-[11px]">
-                  Visão operacional do leito
-                </p>
-                <h2 id="bed-detail-title" className="mt-0.5 break-words text-[23px] font-bold leading-tight tracking-tight sm:text-[27px]">
-                  {discharge.bed_number}
-                </h2>
-                <div className="mt-1 flex min-w-0 items-start gap-1.5 text-[12px] leading-snug text-[#a7b5c6] sm:text-[13px]">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 break-words">{discharge.unit}</span>
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={requestClose}
-              aria-label="Fechar detalhes do leito"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.035] text-[#a8b7c8] transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div className="bed-detail-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-4 pt-3 sm:space-y-4 sm:px-5 sm:pb-5 sm:pt-4">
-          <section className="bed-detail-reveal rounded-lg border border-[var(--bed-accent-border)] bg-[var(--bed-accent-bg)] px-3 py-3 sm:px-4">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--bed-accent)]" aria-hidden="true" />
-              <h3 className="min-w-0 break-words text-[13px] font-semibold text-[var(--bed-accent)] sm:text-sm">
-                {stageLabel}
-              </h3>
-            </div>
-            <p className="mt-1.5 text-[11px] text-white/55 sm:text-xs">Etapa operacional atual</p>
-          </section>
-
-          <section className="bed-detail-reveal bed-detail-reveal-second rounded-lg border border-[#293747] bg-[#111a25] px-3 py-3 sm:px-4">
-            <div className="flex items-center gap-2 text-[11px] font-semibold normal-case tracking-normal text-[#90a2b5]">
-              <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Colaborador alocado
-            </div>
-            <p className={"mt-1.5 break-words text-sm font-semibold leading-snug " +
-              (staffName ? "text-[#eff6fd]" : "text-[#9fb0c0]")}>
-              {staffName ||
-                (discharge.status === "waiting_cleaning"
-                  ? "Ainda sem colaborador"
-                  : "Nome não identificado na origem")}
-            </p>
-          </section>
-
-          <div className="bed-detail-reveal bed-detail-reveal-second grid min-w-0 grid-cols-2 gap-2">
-            <MetricCard
-              icon={<Clock3 className="h-3.5 w-3.5" aria-hidden="true" />}
-              label="Nesta etapa desde"
-              value={formatClockTime(discharge.status_updated_at)}
-            />
-            <MetricCard
-              icon={<Timer className="h-3.5 w-3.5" aria-hidden="true" />}
-              label="Tempo nesta etapa"
-              value={formatElapsed(discharge.status_updated_at, nowMs)}
-              accent
-            />
-          </div>
-
-          <section className="bed-detail-reveal min-w-0 rounded-lg border border-[#293747] bg-[#0e151e] p-3 sm:p-4">
-            <h3 className="text-sm font-semibold text-[#f3f7fb]">Disponibilidade e início</h3>
-            <p className="mt-1 text-xs text-[#92a3b7]">Horários registrados no Listo · Brasília</p>
-            <div className="mt-3 grid min-w-0 grid-cols-2 gap-2">
-              <MetricCard icon={<Clock3 className="h-3.5 w-3.5" aria-hidden="true" />} label="Disponível no Listo" value={discharge.source_available_at ? new Date(discharge.source_available_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Não informado"} />
-              <MetricCard icon={<Timer className="h-3.5 w-3.5" aria-hidden="true" />} label="Tempo até iniciar" value={waitMinutes !== null ? durationLabel(waitMinutes) : discharge.cleaning_started_at ? "Sem horário de disponibilidade" : discharge.status === "waiting_cleaning" || discharge.status === "en_route" ? "Aguardando início" : "Não informado"} />
-            </div>
-            {discharge.cleaning_started_at && <p className="mt-2 text-xs text-[#a7b5c6]">Início da limpeza: {new Date(discharge.cleaning_started_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>}
-          </section>
-
-          <section className="bed-detail-reveal bed-detail-reveal-third min-w-0 rounded-lg border border-[#293747] bg-[#0e151e] p-3 sm:p-4">
-            <div className="flex min-w-0 items-center gap-2">
-              <History className="h-4 w-4 shrink-0 text-[#a9bcd1]" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-[#f3f7fb]">Histórico do leito</h3>
-            </div>
-            <div className="mt-1 text-xs text-[#92a3b7]">
-              Última alta concluída · horários de Brasília
-            </div>
-
-            {loading ? (
-              <p role="status" className="mt-3 rounded-lg border border-[#263648] bg-[#141f2a] p-3 text-sm text-[#b3c1d1]">
-                Carregando histórico…
-              </p>
-            ) : error ? (
-              <p role="status" className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] p-3 text-sm text-amber-100">
-                O histórico deste leito está indisponível agora.
-              </p>
-            ) : !lastCompleted ? (
-              <p className="mt-3 rounded-lg border border-[#263648] bg-[#141f2a] p-3 text-sm text-[#b3c1d1]">
-                Ainda não há uma alta concluída sincronizada para este leito.
-              </p>
-            ) : (
-              <article className="mt-3 min-w-0 space-y-3 rounded-lg border border-[#2b394a] bg-[#131d29] p-3">
-                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#81d8ac]" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[#eff5fb]">Alta finalizada</div>
-                      <p className="mt-0.5 text-[12px] text-[#98a9bd]">
-                        {new Date(lastCompleted.completedAt).toLocaleDateString("pt-BR", {
-                          timeZone: "America/Sao_Paulo",
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="rounded-md border border-[#285d48] bg-[#16392c] px-2 py-1 text-[11px] font-semibold text-[#a1eac5]">
-                    Concluída
-                  </span>
-                </div>
-
-                <div className="flex min-w-0 items-start gap-2 text-[13px] text-[#d2deeb]">
-                  <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-[#879cb2]" aria-hidden="true" />
-                  <span className="min-w-0 break-words">{lastCompleted.staffName || "Colaborador não informado"}</span>
-                </div>
-
-                <div className="grid min-w-0 grid-cols-3 gap-1.5 sm:gap-2">
-                  <HistoryMetric label="Início" value={lastCompleted.startedAt ? formatClockTime(lastCompleted.startedAt) : "—"} />
-                  <HistoryMetric label="Fim" value={formatClockTime(lastCompleted.completedAt)} />
-                  <HistoryMetric label="Duração" value={durationLabel(lastCompleted.durationMinutes)} />
-                </div>
-                <details className="group min-w-0 border-t border-[#2a3746] pt-2 text-xs text-[#94a6b9]">
-                  <summary className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">
-                    <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                    Conferir origem do registro
-                  </summary>
-                  <p className="mt-1 break-all pl-1">Listo #{lastCompleted.sourceAnswerId}</p>
-                </details>
-              </article>
-            )}
-          </section>
-
-          {discharge.pause_reason && (
-            <section className="min-w-0 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] px-3 py-3 sm:px-4">
-              <h3 className="text-[11px] font-semibold normal-case tracking-normal text-amber-200">Observação</h3>
-              <p className="mt-1 break-words text-[13px] leading-relaxed text-amber-50/90">{discharge.pause_reason}</p>
-            </section>
-          )}
-
-          <div className="flex min-w-0 items-center gap-1.5 pt-1 text-[11px] text-[#7f92a7]">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Histórico operacional
-          </div>
-        </div>
-        <div className="shrink-0 border-t border-[#233040] bg-[#0c121a] px-3 py-2.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
+        <BedTitle row={discharge} id="bed-detail-title">
           <button
             type="button"
             onClick={requestClose}
-            className="flex min-h-11 w-full items-center justify-center rounded-lg border border-[#35465a] bg-[#182330] px-4 text-[13px] font-semibold text-[#d9e6f3] transition-colors hover:bg-[#243346] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 sm:ml-auto sm:w-auto sm:min-w-24"
+            aria-label="Fechar detalhes do leito"
+            className="op-close"
           >
-            Fechar
+            <X size={20} aria-hidden />
           </button>
+        </BedTitle>
+        <div className="bed-detail-scroll op-scroll">
+          {stale && (
+            <p role="status">Estado não atualizado. Exibindo o último registro confirmado.</p>
+          )}
+          <TerminalCycle
+            row={discharge}
+            name={state.staffName}
+            now={state.nowMs}
+            marker={state.marker}
+            pastMarker={previousMarker}
+            limit={limit}
+            overdue={state.overdue}
+            observedRoute={routeSeen}
+            observedPause={pauseSeen}
+          />
+          <section className="op-surface op-previous bed-detail-reveal bed-detail-reveal-third">
+            <div>
+              <h3>Última alta concluída</h3>
+              {lastCompleted && !same && within(lastCompleted.completedAt, nowMs) != null && (
+                <Badge>Finalizada</Badge>
+              )}
+            </div>
+            {loading ? (
+              <p role="status">Carregando histórico…</p>
+            ) : error ? (
+              <p role="status">O histórico deste leito está indisponível agora.</p>
+            ) : !lastCompleted || same ? (
+              <p>Nenhuma alta anterior disponível para este leito.</p>
+            ) : (
+              <Previous last={lastCompleted} now={nowMs} />
+            )}
+          </section>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
-
-function MetricCard({
-  icon, label, value, accent = false,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className="min-w-0 rounded-lg border border-[#2a394b] bg-[#121c27] px-3 py-3">
-      <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold normal-case leading-tight tracking-normal text-[#93a6b9] sm:text-[11px]">
-        <span className="shrink-0">{icon}</span>
-        <span className="min-w-0">{label}</span>
-      </div>
-      <div className={"mt-2 break-words font-mono text-[17px] font-bold leading-tight tabular-nums sm:text-xl " +
-        (accent ? "text-[var(--bed-accent)]" : "text-[#f0f5fc]")}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function HistoryMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-[#2b3a4b] bg-[#1b2836] px-2 py-2">
-      <p className="text-[11px] font-semibold normal-case tracking-normal text-[#91a4b8]">{label}</p>
-      <p className="mt-1 break-words font-mono text-[12px] font-semibold leading-snug tabular-nums text-[#f2f6fb] sm:text-sm">{value}</p>
-    </div>
-  );
-}
-
